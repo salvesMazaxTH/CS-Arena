@@ -1,5 +1,7 @@
 export default {
   name: "Kael'Drath Vulcano",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-03-15",
   portrait: "/assets/portraits/kael_drath_vulcano.webp",
 

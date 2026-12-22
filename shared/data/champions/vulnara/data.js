@@ -1,5 +1,7 @@
 export default {
   name: "Vulnara",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-03-15",
   portrait: "/assets/portraits/vulnara.webp",
 

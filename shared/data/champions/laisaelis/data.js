@@ -1,5 +1,7 @@
 export default {
   name: "Laisaelis",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-01",
   portrait: "/assets/portraits/laisaelis.webp",
   hiddenFromDraftGrid: true,

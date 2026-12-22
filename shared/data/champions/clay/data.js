@@ -1,5 +1,7 @@
 export default {
   name: "Clay",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-05",
   portrait: "/assets/portraits/clay.webp",
 

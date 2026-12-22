@@ -1,5 +1,7 @@
 export default {
   name: "Drex",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-05-06",
   portrait: "/assets/portraits/drex.webp",
 

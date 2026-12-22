@@ -1,5 +1,7 @@
 export default {
   name: "Myrra",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-26",
   portrait: "/assets/portraits/myrra.webp",
 

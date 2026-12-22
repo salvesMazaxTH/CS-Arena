@@ -1,5 +1,7 @@
 export default {
   name: "Thorwells",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-30",
   portrait: "/assets/portraits/thorwells.webp",
 

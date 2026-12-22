@@ -1,5 +1,7 @@
 export default {
   name: "Tyren",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-16",
   portrait: "/assets/portraits/tyren.webp",
   HP: 310,

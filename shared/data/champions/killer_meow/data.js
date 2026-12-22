@@ -2,6 +2,8 @@ import { STARTING_LIVES } from "./passive.js";
 
 export default {
   name: "Killer Meow",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-30",
   portrait: "/assets/portraits/killer_meow.webp",
 

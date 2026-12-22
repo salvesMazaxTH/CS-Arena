@@ -1,5 +1,7 @@
 export default {
   name: "Azh'Kharon",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-10-02",
   portrait: "/assets/portraits/azhkharon.webp",
 

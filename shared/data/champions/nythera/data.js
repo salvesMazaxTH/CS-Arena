@@ -1,5 +1,7 @@
 export default {
   name: "Nythera",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-03-05",
   portrait: "/assets/portraits/nythera.webp",
 

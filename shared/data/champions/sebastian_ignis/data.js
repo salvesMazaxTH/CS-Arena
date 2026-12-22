@@ -1,5 +1,7 @@
 export default {
   name: "Sebastian Ignis",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-05",
   portrait: "/assets/portraits/sebastian_ignis.webp",
 

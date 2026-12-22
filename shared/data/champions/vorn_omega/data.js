@@ -1,5 +1,7 @@
 export default {
   name: "VØRN Ω",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-04",
   portrait: "/assets/portraits/vorn_omega.webp",
 

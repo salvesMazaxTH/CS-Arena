@@ -1,5 +1,7 @@
 export default {
   name: "Nerithia Aun'Sael",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-10-27",
   portrait: "/assets/portraits/nerithia_aun_sael.webp",
 

@@ -1,5 +1,7 @@
 export default {
   name: "Naelthos",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-02-04",
   portrait: "/assets/portraits/naelthos.webp",
   HP: 315,

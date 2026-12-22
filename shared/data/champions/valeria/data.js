@@ -1,5 +1,7 @@
 export default {
   name: "Valeria",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-06",
   portrait: "/assets/portraits/valeria.webp",
 

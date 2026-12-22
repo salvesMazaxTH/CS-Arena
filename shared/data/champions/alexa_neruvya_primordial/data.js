@@ -1,5 +1,7 @@
 export default {
   name: "Alexa Neruvya Primordial",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-24",
   portrait: "/assets/portraits/alexa_transformed.webp",
   selectable: false,

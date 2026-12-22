@@ -1,5 +1,7 @@
 export default {
   name: "Reyskarone",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-02-10",
   portrait: "/assets/portraits/reyskarone.webp",
 

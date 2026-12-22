@@ -1,5 +1,7 @@
 export default {
   name: "Stoneward",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-23",
   portrait: "/assets/portraits/yresa_sentinel.webp",
 

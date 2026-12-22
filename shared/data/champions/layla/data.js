@@ -1,5 +1,7 @@
 export default {
   name: "Layla",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-10",
   portrait: "/assets/portraits/layla.webp",
 

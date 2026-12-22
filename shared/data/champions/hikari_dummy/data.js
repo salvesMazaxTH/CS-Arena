@@ -1,5 +1,7 @@
 export default {
   name: "Decoy",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-29",
   portrait: "/assets/portraits/hikari_dummy.webp",
 

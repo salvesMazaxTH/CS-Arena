@@ -1,5 +1,7 @@
 export default {
   name: "Leone D'Averio",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-30",
   portrait: "/assets/portraits/leone_daverio.webp",
 

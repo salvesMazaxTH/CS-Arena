@@ -1,5 +1,7 @@
 export default {
   name: "Tox Vipranna",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-24",
   portrait: "/assets/portraits/tox_vipranna.webp",
 

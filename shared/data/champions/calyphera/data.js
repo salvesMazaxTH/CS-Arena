@@ -1,5 +1,7 @@
 export default {
   name: "Calyphera",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-23",
   portrait: "/assets/portraits/calyphera.webp",
 

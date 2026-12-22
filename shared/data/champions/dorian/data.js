@@ -1,5 +1,7 @@
 export default {
   name: "Dorian",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-27",
   portrait: "/assets/portraits/dorian.webp",
 

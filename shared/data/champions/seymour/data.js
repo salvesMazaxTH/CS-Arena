@@ -1,5 +1,7 @@
 export default {
   name: "Seymour",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-03",
   portrait: "/assets/portraits/seymour.webp",
 

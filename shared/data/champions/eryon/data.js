@@ -1,5 +1,7 @@
 export default {
   name: "Eryon",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-03-27",
   portrait: "/assets/portraits/eryon.webp",
 

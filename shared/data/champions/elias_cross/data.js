@@ -1,5 +1,7 @@
 export default {
   name: "Elias Cross",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-02-28",
   portrait: "/assets/portraits/elias_cross.webp",
   

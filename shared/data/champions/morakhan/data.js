@@ -1,5 +1,7 @@
 export default {
   name: "Morakhan",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-14",
   portrait: "/assets/portraits/morakhan.webp",
   HP: 340,

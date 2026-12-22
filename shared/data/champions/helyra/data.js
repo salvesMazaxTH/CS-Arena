@@ -1,5 +1,7 @@
 export default {
   name: "Helyra",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-27",
   portrait: "/assets/portraits/helyra.webp",
 

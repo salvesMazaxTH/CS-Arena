@@ -1,5 +1,7 @@
 export default {
   name: "Lana",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-02",
   portrait: "/assets/portraits/lana.webp",
   HP: 305,

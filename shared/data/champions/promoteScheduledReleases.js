@@ -23,6 +23,8 @@ function todayDateString() {
 function promoteFile(filePath, today) {
   const content = fs.readFileSync(filePath, "utf8");
 
+  // An explicit hold is independent of the historical scheduled release date.
+  if (/^[ \t]*releaseHold:\s*["\x27][^"\x27]+["\x27]/m.test(content)) return false;
   const releaseDateMatch = content.match(RELEASE_DATE);
   if (!releaseDateMatch || releaseDateMatch[1] > today) return false;
 

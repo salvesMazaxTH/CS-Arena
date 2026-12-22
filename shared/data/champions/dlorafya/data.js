@@ -1,5 +1,7 @@
 export default {
   name: "D'Lorafya",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-19",
   portrait: "/assets/portraits/dlorafya.webp",
 

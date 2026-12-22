@@ -1,5 +1,7 @@
 export default {
   name: "Lorena",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-24",
   portrait: "/assets/portraits/lorena.webp",
 

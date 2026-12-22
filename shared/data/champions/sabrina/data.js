@@ -1,5 +1,7 @@
 export default {
   name: "Sabrina",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-18",
   portrait: "/assets/portraits/sabrina.webp",
 

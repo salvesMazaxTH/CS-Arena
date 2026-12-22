@@ -1,5 +1,7 @@
 export default {
   name: "Ethan",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-06",
   portrait: "/assets/portraits/ethan.webp",
 

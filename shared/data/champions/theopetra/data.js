@@ -1,5 +1,7 @@
 export default {
   name: "Theópetra",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-12",
   portrait: "/assets/portraits/theopetra.webp",
 

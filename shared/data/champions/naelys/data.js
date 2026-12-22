@@ -1,5 +1,7 @@
 export default {
   name: "Naelys",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-02-20",
   portrait: "/assets/portraits/naelys.webp",
   HP: 335,

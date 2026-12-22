@@ -1,5 +1,7 @@
 export default {
   name: "Alexa Neruvya",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-23",
   portrait: "/assets/portraits/alexa_neruvya.webp",
 

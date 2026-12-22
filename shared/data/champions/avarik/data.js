@@ -1,5 +1,7 @@
 export default {
   name: "Avarik",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-21",
   portrait: "/assets/portraits/avarik.webp",
 

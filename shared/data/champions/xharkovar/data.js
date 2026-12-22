@@ -1,5 +1,7 @@
 export default {
   name: "Xharkovar",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-10-05",
   portrait: "/assets/portraits/xharkovar.webp",
 

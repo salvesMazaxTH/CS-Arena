@@ -1,5 +1,7 @@
 export default {
   name: "Bruno",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-05",
   portrait: "/assets/portraits/bruno.webp",
 

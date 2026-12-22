@@ -1,5 +1,7 @@
 export default {
   name: "Jeff The Death",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-03-18",
   portrait: "/assets/portraits/jeff_the_death.webp",
 

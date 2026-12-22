@@ -1,5 +1,7 @@
 export default {
   name: "Kyle Hayato",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-05",
   portrait: "/assets/portraits/kyle_hayato.webp",
 

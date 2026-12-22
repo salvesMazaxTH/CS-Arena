@@ -1,5 +1,7 @@
 export default {
   name: "Tony Raiturus",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-09",
   portrait: "/assets/portraits/tony_raiturus.webp",
 

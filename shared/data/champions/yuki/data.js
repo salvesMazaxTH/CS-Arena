@@ -1,5 +1,7 @@
 export default {
   name: "Yuki",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-13",
   portrait: "/assets/portraits/yuki.webp",
 

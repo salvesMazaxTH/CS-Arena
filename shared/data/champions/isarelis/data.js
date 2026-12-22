@@ -1,5 +1,7 @@
 export default {
   name: "Isarelis",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-13",
   portrait: "/assets/portraits/isarelis.webp",
 

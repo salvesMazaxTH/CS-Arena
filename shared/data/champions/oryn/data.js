@@ -1,5 +1,7 @@
 export default {
   name: "Oryn",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-31",
   portrait: "/assets/portraits/oryn.webp",
 

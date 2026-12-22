@@ -1,5 +1,7 @@
 export default {
   name: "Serene",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-02-10",
   portrait: "/assets/portraits/serene.webp",
   HP: 345,

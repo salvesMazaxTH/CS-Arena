@@ -1,5 +1,7 @@
 export default {
   name: "Aren Marevóth",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-08-14",
   portrait: "/assets/portraits/aren_marevoth.webp",
   HP: 385,

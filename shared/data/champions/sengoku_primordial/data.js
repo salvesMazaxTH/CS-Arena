@@ -1,5 +1,7 @@
 export default {
   name: "Sengoku Primordial",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-13",
   portrait: "/assets/portraits/sengoku_transformed.webp",
   selectable: false,

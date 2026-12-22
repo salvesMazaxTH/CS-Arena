@@ -1,5 +1,7 @@
 export default {
   name: "Sengoku",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-04-12",
   portrait: "/assets/portraits/sengoku.webp",
 

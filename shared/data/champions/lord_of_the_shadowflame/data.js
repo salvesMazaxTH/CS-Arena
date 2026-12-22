@@ -1,5 +1,7 @@
 export default {
   name: "Lord of the Shadowflame",
+  unreleased: true,
+  releaseHold: "resource-system-refactor",
   releaseDate: "2026-09-06",
   portrait: "/assets/portraits/clay_lord_of_the_shadowflame.webp",
   portraitByOrigin: {
