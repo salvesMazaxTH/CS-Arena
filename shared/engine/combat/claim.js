@@ -12,6 +12,7 @@ export const CLAIM_DESCRIPTION =
   `plus 1 for every 2 turns this champion has spent on the field, up to ${CLAIM_MAX_POINTS}.`;
 
 export function getClaimMaxPoints(champion) {
+  if (champion?.runtime?.cardBattle) return champion.entityType === "minion" ? 4 : 6;
   return champion?.entityType === "minion"
     ? CLAIM_MAX_POINTS_MINION
     : CLAIM_MAX_POINTS;
@@ -23,6 +24,7 @@ export function getMomentumMilestonePoints(momentumPeak) {
 }
 
 export function getClaimPoints(champion, currentTurn) {
+  if (champion?.runtime?.cardBattle) return Math.min(getClaimMaxPoints(champion), 2*Math.max(0,Math.floor(Number(champion.runtime.cardEnergy)||0)));
   const momentumPeak = Math.max(0, Number(champion?.momentumPeak) || 0);
   const basePoints = CLAIM_BASE_POINTS + getMomentumMilestonePoints(momentumPeak);
 

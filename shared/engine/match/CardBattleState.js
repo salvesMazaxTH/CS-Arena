@@ -1,0 +1,274 @@
+import basicStrike from "../../data/champions/generic/basicStrike.js";
+import basicShot from "../../data/champions/generic/basicShot.js";
+import totalBlock from "../../data/champions/generic/totalBlock.js";
+
+/** Rules of the new 15-card arena. Independent of the old fixed-lineup mode. */
+export const CARD_BATTLE = Object.freeze({
+  DECK_SIZE: 15,
+  MIN_SUPPORT_OR_TACTICS: 5,
+  OPENING_HAND: 3,
+  FIELD_CAP: 4,
+  MOMENTUM_CAP: 60,
+  ENERGY_COST: 15,
+  EMBLEM_COST: 20,
+  CHAMPION_SUMMON_COST: 15,
+  SUPPORTER_SUMMON_COST: 10,
+  MAX_GAIN: 25,
+});
+
+const TYPES = new Set(["champion", "supporter", "tactic"]);
+function validTeam(team) {
+  if (team !== 1 && team !== 2) throw new Error("Equipe inválida.");
+  return team - 1;
+}
+export function momentumGain(turn) {
+  return Math.min(CARD_BATTLE.MAX_GAIN, 15 + 5 * (Math.max(1, Math.floor(turn)) - 1));
+}
+export function cardKind(card) {
+  if (!card) return null;
+  if (card.cardType) return card.cardType;
+  if (card.type === "tactic") return "tactic";
+  if (card.entityType === "minion" || card.entityType === "supporter") return "supporter";
+  return (card.entityType ?? "champion") === "champion" ? "champion" : null;
+}
+export function cardAvailable(card) {
+  return TYPES.has(cardKind(card)) && card?.selectable !== false &&
+    card?.unreleased !== true && card?.disabled !== true && card?.token !== true;
+}
+export function validateCardDeck(ids, catalog, leaderId) {
+  const errors = [];
+  if (!Array.isArray(ids) || ids.length !== CARD_BATTLE.DECK_SIZE) return {ok:false,errors:["O deck precisa ter exatamente 15 cartas."]};
+  if (new Set(ids).size !== ids.length) errors.push("Cada carta deve ser única.");
+  let champions = 0, other = 0;
+  for (const id of ids) {
+    if (typeof id !== "string" || !cardAvailable(catalog[id])) {
+      errors.push("Carta indisponível: " + String(id)); continue;
+    }
+    if (cardKind(catalog[id]) === "champion") champions++;
+    else other++;
+  }
+  if (typeof leaderId !== "string" || !ids.includes(leaderId) || !cardAvailable(catalog[leaderId]) || cardKind(catalog[leaderId]) !== "champion") errors.push("Escolha um Campeão do deck como Líder.");
+  if (champions < 1) errors.push("O deck precisa de pelo menos um Campeão.");
+  if (other < CARD_BATTLE.MIN_SUPPORT_OR_TACTICS) errors.push("Inclua pelo menos 5 Apoiadores e/ou Táticas.");
+  return {ok:errors.length===0,errors};
+}
+function shuffle(ids, rng) {
+  const arr = [...ids];
+  for (let i=arr.length-1; i>0; i--) {
+    const j=Math.max(0, Math.min(i, Math.floor(rng()*(i+1))));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+/** The chosen Leader is guaranteed; the other two are uniformly drawn from the remaining 14 cards.
+ * Shuffle the initial hand so the Leader does not occupy a fixed slot. */
+export function openingDeck(ids, catalog, leaderId, rng = Math.random) {
+  if (!validateCardDeck(ids,catalog,leaderId).ok) throw new Error("Deck ou Líder inválido.");
+  const deck=shuffle(ids.filter(id=>id!==leaderId),rng);
+  const hand=shuffle([leaderId,...deck.splice(0,CARD_BATTLE.OPENING_HAND-1)],rng);
+  return {hand,deck};
+}
+/** Mandatory zero-Energy actions, without altering the old arena or authored overrides. */
+export function ensureCombatantBasics(skills = [], preferredBasic = null) {
+  const list=Array.isArray(skills)?skills:[];
+  const existing=list.find(s=>s.key==="basic_strike"||s.key==="basic_shot");
+  const attack=list.find(s=>s.targetSpec?.includes("enemy")&&typeof s.contact==="boolean");
+  const basic=existing??((preferredBasic==="basic_shot"||(!preferredBasic&&attack?.contact===false))?basicShot:basicStrike);
+  const block=list.find(s=>s.key==="total_block")??totalBlock;
+  return [{...basic,energyCost:0},{...block,energyCost:0},...list.filter(s=>!["basic_strike","basic_shot","total_block"].includes(s.key))];
+}
+export function energyCost(skill) {
+  if (!skill) return Infinity;
+  if (["basic_strike","basic_shot","total_block","claim"].includes(skill.key)) return 0;
+  return Number.isInteger(skill.energyCost) && skill.energyCost >= 0 ? skill.energyCost : Infinity;
+}
+export function currentEnergy(unit) {
+  return Math.max(0,Math.floor(Number(unit?.runtime?.cardEnergy)||0));
+}
+export class CardBattleState {
+  constructor(combat, {catalog, rng=Math.random}={}) {
+    this.combat=combat;
+    this.catalog=catalog ?? {};
+    this.rng=rng;
+    this.reset();
+  }
+  reset() {
+    this.seats=[null,null];
+    this.momentum=[0,0];
+    this.turn=0;
+    this.fatigueResult=null;
+  }
+  setDeck(team, ids, leaderId) {
+    const slot=validTeam(team);
+    if (this.turn!==0 || this.seats[slot]?.openingPlayed) throw new Error("Partida já iniciada.");
+    const validation=validateCardDeck(ids,this.catalog,leaderId);
+    if (!validation.ok) throw new Error(validation.errors.join(" "));
+    const shuffled=openingDeck(ids,this.catalog,leaderId,this.rng);
+    this.seats[slot]={...shuffled,leaderId,openingPlayed:false,discard:[],activeEmblem:null};
+    return this.view(team);
+  }
+  get ready() { return this.seats.every(Boolean); }
+  seat(team) {
+    const s=this.seats[validTeam(team)];
+    if (!s) throw new Error("Deck ainda não preparado.");
+    return s;
+  }
+  #requirePlanning() {
+    if (!this.ready || this.fatigueResult || this.combat.gameEnded || this.combat.phase !== "planning")
+      throw new Error("Não é possível agir nesta fase.");
+  }
+  draw(team) {
+    const seat=this.seat(team);
+    if (!seat.deck.length) return null; // no overdraw, no damage from a failed draw
+    const key=seat.deck.shift();
+    seat.hand.push(key);
+    return key;
+  }
+  beginTurn(turn) {
+    if (!this.ready || this.fatigueResult || this.combat.gameEnded || !this.seats.every(s=>s.openingPlayed)) return false;
+    if (!Number.isInteger(turn) || turn!==this.turn+1) return false;
+    this.turn=turn;
+    for (const team of [1,2]) {
+      this.changeMomentum(team,momentumGain(turn));
+      this.draw(team); // one draw at each start, including turn 1, after the free opening deployment
+    }
+    return true;
+  }
+  changeMomentum(team, amount) {
+    if (!Number.isInteger(amount)) throw new Error("Momentum inválido.");
+    const slot=validTeam(team),before=this.momentum[slot];
+    this.momentum[slot]=Math.max(0,Math.min(CARD_BATTLE.MOMENTUM_CAP,before+amount));
+    return this.momentum[slot]-before;
+  }
+  spendMomentum(team, amount) {
+    if (!Number.isInteger(amount)||amount<0||this.momentum[validTeam(team)]<amount) return false;
+    this.changeMomentum(team,-amount);
+    return true;
+  }
+  /** Compatibility bridge: authored kit gains/drains address a combatant, but adjust its team's pool.
+   * The private card Energy remains local to this specific instance. */
+  bindCombatant(unit) {
+    unit.runtime ||= {};
+    unit.runtime.cardBattle = true;
+    unit.skills=ensureCombatantBasics(unit.skills);
+    unit.runtime.cardEnergy = currentEnergy(unit);
+    unit.momentumMax=CARD_BATTLE.MOMENTUM_CAP;
+    const team=unit.team, battle=this;
+    Object.defineProperty(unit,"momentum",{
+      configurable:true,enumerable:true,
+      get(){return battle.momentum[validTeam(team)];},
+      set(value){
+        const n=Math.floor(Number(value)||0);
+        battle.momentum[validTeam(team)]=Math.max(0,Math.min(CARD_BATTLE.MOMENTUM_CAP,n));
+      },
+    });
+    return unit;
+  }
+  living(team) {
+    return [...this.combat.activeChampions.values()].filter(unit=>unit.team===team&&unit.alive);
+  }
+  summon(team,id,{opening=false,combatSlot=null}={}) {
+    this.#requirePlanning();
+    const s=this.seat(team), index=s.hand.indexOf(id), card=this.catalog[id], kind=cardKind(card);
+    if (index<0 || !cardAvailable(card) || !["champion","supporter"].includes(kind)) throw new Error("Combatente não está na sua mão.");
+    if (opening !== !s.openingPlayed || (opening && this.turn!==0) || (!opening && this.turn===0))
+      throw new Error("Invocação fora da fase de entrada inicial.");
+    if (this.living(team).length>=CARD_BATTLE.FIELD_CAP) throw new Error("Campo cheio (4 combatentes).");
+    const cost=opening?0:kind==="champion"?CARD_BATTLE.CHAMPION_SUMMON_COST:CARD_BATTLE.SUPPORTER_SUMMON_COST;
+    if (!this.spendMomentum(team,cost)) throw new Error("Momentum insuficiente para invocar.");
+    let unit;
+    // Remove before spawn: on-entry effects must not see this card still in hand.
+    s.hand.splice(index,1);
+    try {
+      unit=this.combat.spawnChampion({
+        championKey:id,team,combatSlot,asEntityType:kind==="supporter"?"minion":"champion",
+        spawnProtection:!opening,runtime:{cardBattle:true,cardEnergy:0},
+      });
+    } catch(error) {
+      s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw error;
+    }
+    if (!unit) {s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw new Error("Não foi possível invocar.");}
+    s.openingPlayed=true;
+    return unit;
+  }
+  attachEnergy(team,unitId) {
+    this.#requirePlanning();
+    if (this.turn===0) throw new Error("Aguarde o primeiro turno.");
+    const unit=this.combat.activeChampions.get(unitId);
+    if (!unit?.alive||unit.team!==team) throw new Error("Combatente inválido.");
+    if (unit.runtime?.energyPreparedTurn===this.turn) throw new Error("Este combatente já recebeu Energia preparada neste turno.");
+    if (!this.spendMomentum(team,CARD_BATTLE.ENERGY_COST)) throw new Error("Momentum insuficiente para preparar Energia.");
+    unit.runtime.cardEnergy=currentEnergy(unit)+1;
+    unit.runtime.energyPreparedTurn=this.turn;
+    return currentEnergy(unit);
+  }
+  canUseSkill(team,unitId,skill) {
+    const unit=this.combat.activeChampions.get(unitId);
+    return Boolean(unit?.alive && unit.team===team && currentEnergy(unit)>=energyCost(skill));
+  }
+  /** Tactics are validated and discarded once their future explicit effect handler finishes.
+   * No cost is invented here: the handler must be supplied by the tactic implementation. */
+  playTactic(team,id,resolve) {
+    this.#requirePlanning();
+    if(!this.turn) throw new Error("Aguarde o primeiro turno.");
+    const s=this.seat(team),index=s.hand.indexOf(id),card=this.catalog[id];
+    if(index<0||!cardAvailable(card)||cardKind(card)!=="tactic"||typeof resolve!=="function")
+      throw new Error("Tática inválida.");
+    s.hand.splice(index,1);
+    try {if(resolve(card,this,team)!==true) throw new Error("Tática não resolvida.");}
+    catch(error){s.hand.splice(index,0,id);throw error;}
+    s.discard.push(id);
+    return true;
+  }
+  playConversion(team,id,discardId,targetId){
+    this.#requirePlanning();
+    if(!this.turn)throw new Error("Aguarde o primeiro turno.");
+    const seat=this.seat(team),card=this.catalog[id],unit=this.combat.activeChampions.get(targetId);
+    if(id!=="conversao_de_reserva"||!seat.hand.includes(id)||cardKind(card)!=="tactic")throw new Error("Tática inválida.");
+    if(discardId===id||!seat.hand.includes(discardId))throw new Error("Escolha outra carta da mão para descartar.");
+    if(!unit?.alive||unit.team!==team)throw new Error("Escolha um combatente aliado em campo.");
+    if(!this.spendMomentum(team,card.cost))throw new Error("Momentum insuficiente.");
+    seat.hand=seat.hand.filter(k=>k!==id&&k!==discardId);
+    seat.discard.push(id,discardId);
+    unit.runtime.cardEnergy=currentEnergy(unit)+1;
+    return currentEnergy(unit);
+  }
+  playEmblem(team,id){
+    this.#requirePlanning();
+    if(this.turn===0)throw new Error("Aguarde o primeiro turno.");
+    const s=this.seat(team),index=s.hand.indexOf(id),card=this.catalog[id];
+    if(index<0||!cardAvailable(card)||cardKind(card)!=="tactic"||card.subtype!=="emblem")throw new Error("Emblema inválido.");
+    if(!this.spendMomentum(team,CARD_BATTLE.EMBLEM_COST))throw new Error("Momentum insuficiente para ativar o Emblema.");
+    s.hand.splice(index,1);
+    if(s.activeEmblem)s.discard.push(s.activeEmblem);
+    s.activeEmblem=id;
+    return card;
+  }
+  recordDeath(unit) {
+    if(unit?.runtime?.cardBattle) unit.runtime.cardEnergy=0;
+  }
+  checkFatigue() {
+    if (!this.ready || !this.seats.every(s=>s.openingPlayed)) return null;
+    if(this.fatigueResult) return this.fatigueResult;
+    const lost=[1,2].filter(team=>{
+      const s=this.seat(team);
+      return !s.hand.length&&!s.deck.length&&!this.living(team).length;
+    });
+    if(lost.length) this.fatigueResult={ended:true,winnerSlot:lost.length===2?null:2-lost[0],reason:"fatigue",lostTeams:lost};
+    return this.fatigueResult;
+  }
+  view(viewerTeam) {
+    return {
+      turn:this.turn,momentum:[...this.momentum],momentumCap:CARD_BATTLE.MOMENTUM_CAP,
+      fieldCap:CARD_BATTLE.FIELD_CAP,
+      teams:[1,2].map(team=>{
+        const s=this.seats[team-1];
+        return {team,deckCount:s?.deck.length??0,handCount:s?.hand.length??0,
+          openingPlayed:s?.openingPlayed??false,activeEmblem:s?.activeEmblem??null,
+          ...(viewerTeam===team?{hand:[...(s?.hand??[])],leaderId:s?.leaderId??null}:{}),
+          field:this.living(team).map(unit=>({id:unit.id,cardId:unit.championKey,name:unit.name,energy:currentEnergy(unit),energyPreparedThisTurn:unit.runtime?.energyPreparedTurn===this.turn}))};
+      }),
+      fatigue:this.fatigueResult,
+    };
+  }
+}

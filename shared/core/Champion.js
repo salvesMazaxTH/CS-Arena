@@ -73,6 +73,7 @@ export class Champion {
       ? identity.combatSlot
       : null;
     this.classKey = identity.classKey ?? null;
+    this.domains = Array.isArray(identity.domains)?[...identity.domains]:[];
     this.species = Array.isArray(identity.species)
       ? Array.from(identity.species)
       : [];
@@ -135,6 +136,7 @@ export class Champion {
         combatSlot,
         entityType: baseData.entityType,
         classKey: baseData.classKey,
+        domains: baseData.domains,
         species: baseData.species || [],
         elementalAffinities: baseData.elementalAffinities || [],
       },
@@ -216,6 +218,7 @@ export class Champion {
       portrait: this.portrait,
       entityType: this.entityType,
       classKey: this.classKey,
+      domains: [...this.domains],
       species: Array.isArray(this.species) ? [...this.species] : [],
 
       passive: {
@@ -386,6 +389,10 @@ export class Champion {
   // Operações públicas
   getSkillCost(skill) {
     if (!skill) return 0;
+    if (this.runtime?.cardBattle) {
+      if (["basic_strike", "basic_shot", "total_block", "claim"].includes(skill.key)) return 0;
+      return Number.isInteger(skill.energyCost) && skill.energyCost >= 0 ? skill.energyCost : Infinity;
+    }
     if (skill.isUltimate !== true) return 0;
     // A skill may ramp its own cost per use; otherwise the flat momentumCost stands.
     const cost =

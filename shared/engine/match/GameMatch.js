@@ -1,3 +1,4 @@
+import { CardBattleState, CARD_BATTLE } from "./CardBattleState.js";
 import { getClaimMaxPoints, getClaimPoints } from "../combat/claim.js";
 import {
   ARENA_ROW_SIZE,
@@ -106,6 +107,7 @@ class CombatState {
   }
 
   reset() {
+    this.match.cardBattle?.reset();
     this.currentTurn = 1;
     this.phase = "planning";
     this.pendingActions = [];
@@ -128,6 +130,7 @@ class CombatState {
   }
 
   resetProgress() {
+    this.match.cardBattle?.reset();
     this.pendingActions = [];
     this.currentTurn = 1;
     this.phase = "planning";
@@ -355,6 +358,8 @@ class CombatState {
   ) {
     const entitiesOnField = this.getTeamChampions(team, { alive: true });
 
+    if (this.match.cardBattle) return entitiesOnField.length + requiredSlots <= CARD_BATTLE.FIELD_CAP;
+
     if (entitiesOnField.length + requiredSlots > MAX_ENTITIES_PER_TEAM) {
       return false;
     }
@@ -381,7 +386,7 @@ class CombatState {
         .map((c) => c.combatSlot),
     );
 
-    for (let i = 0; i < MAX_ENTITIES_PER_TEAM; i++) {
+    for (let i = 0; i < (this.match.cardBattle ? CARD_BATTLE.FIELD_CAP : MAX_ENTITIES_PER_TEAM); i++) {
       if (!occupied.has(i)) return i;
     }
     return null;
@@ -392,6 +397,7 @@ class CombatState {
 
     champion.runtime ??= {};
     champion.runtime.fieldEntryTurn ??= this.match.combat.currentTurn;
+    this.match.cardBattle?.bindCombatant(champion);
     champion.openMatchStatsForm();
 
     this.activeChampions.set(champion.id, champion);
@@ -414,6 +420,7 @@ class CombatState {
 
     champion.runtime ??= {};
     champion.runtime.fieldEntryTurn ??= this.match.combat.currentTurn;
+    this.match.cardBattle?.bindCombatant(champion);
     champion.openMatchStatsForm();
 
     this.activeChampions.set(champion.id, champion);
@@ -426,6 +433,7 @@ class CombatState {
     if (!champion) return null;
 
     this.activeChampions.delete(championId);
+    this.match.cardBattle?.recordDeath(champion);
     this.deadChampions.set(championId, champion);
     this._releaseSustainedBy(championId);
     return champion;
@@ -450,7 +458,7 @@ class CombatState {
     statScaleByStat = null,
     runtime = null,
   } = {}) {
-    const dbData = championDB[championKey];
+    const dbData = this.match.cardBattle?.catalog[championKey] ?? championDB[championKey];
     if (!dbData) {
       console.warn(`[SPAWN] Aborted: "${championKey}" is not in the championDB.`);
       return null;
@@ -472,6 +480,7 @@ class CombatState {
       return null;
     }
 
+    if (this.match.cardBattle && Number.isInteger(combatSlot) && (combatSlot < 0 || combatSlot >= CARD_BATTLE.FIELD_CAP)) return null;
     if (!Number.isInteger(combatSlot)) {
       combatSlot = this.getNextAvailableSlot(team);
       if (combatSlot === null) {
@@ -742,7 +751,7 @@ class CombatState {
 
     this.removeChampion(championId);
 
-    if (!this.hasLivingChampionsInRoster(champion.team)) {
+    if (!this.match.cardBattle && !this.hasLivingChampionsInRoster(champion.team)) {
       this.gameEnded = true;
     }
 
@@ -873,6 +882,8 @@ class CombatState {
   }
 
   checkGameEnd({ endOfTurn = false } = {}) {
+    const fatigue = this.match.cardBattle?.checkFatigue();
+    if (fatigue) { this.gameEnded = true; return fatigue; }
     if (
       !this.gameEnded &&
       endOfTurn &&
@@ -952,10 +963,12 @@ class CombatState {
 }
 
 export class GameMatch {
-  constructor() {
+  constructor({cardBattle = null} = {}) {
+    this.cardBattle = null;
     this.players = [null, null];
     this.lobby = new LobbyState(this);
     this.combat = new CombatState(this);
+    if (cardBattle) this.cardBattle = new CardBattleState(this.combat, {catalog:championDB, ...cardBattle});
   }
 
   getPlayer(slot) {
@@ -1126,6 +1139,7 @@ export class GameMatch {
 
   nextTurn() {
     this.combat.nextTurn();
+    this.cardBattle?.beginTurn(this.combat.currentTurn);
   }
 
   resetCombat() {
@@ -1134,6 +1148,7 @@ export class GameMatch {
 
   startCombat() {
     this.combat.start();
+    this.cardBattle?.beginTurn(this.combat.currentTurn);
   }
 
   isCombatStarted() {

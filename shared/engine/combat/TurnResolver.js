@@ -3,6 +3,7 @@ import { getHardCCActionDenial } from "../../core/championStatus.js";
 import { emitCombatEvent } from "./combatEvents.js";
 import { SpawnProtection } from "./spawnProtection.js";
 import { Nothingness } from "./nothingness.js";
+import { energyCost, currentEnergy } from "../match/CardBattleState.js";
 import { CLAIM_ACTION_KEY, getClaimPoints } from "./claim.js";
 import { snapshotChampions } from "./snapshotChampions.js";
 import { TargetFilter } from "./targetFilter.js";
@@ -366,6 +367,11 @@ export class TurnResolver {
       };
     }
 
+    if (this.match.cardBattle && !this.editMode.freeCostSkills && currentEnergy(user) < energyCost(skill)) {
+      return {executed:false, reason:"insufficient_energy", user, action,
+        logMessage:{en:"Not enough Energy.",pt:"Energia insuficiente."}};
+    }
+
     // 4. resolve targets
     const roleTargets = this.resolveSkillTargets(user, skill, action, context);
 
@@ -378,7 +384,7 @@ export class TurnResolver {
     context.preActionClaimPoints = getClaimPoints(user, context.currentTurn);
 
     // 6. Now, consume the resource
-    if (action.momentumCost > 0 && !this.editMode.freeCostSkills) {
+    if (!this.match.cardBattle && action.momentumCost > 0 && !this.editMode.freeCostSkills) {
       this.applyResourceChange({
         target: user,
         amount: -action.momentumCost,
@@ -829,7 +835,7 @@ export class TurnResolver {
   // ============================================================
 
   applyGlobalMomentumRegen(champion, context) {
-    if (!champion.alive) return;
+    if (this.match.cardBattle || !champion.alive) return;
 
     const amount = scaleGenericMomentumGain(
       champion,
@@ -849,6 +855,7 @@ export class TurnResolver {
   }
 
   applyMomentumFromContext({ user, context }) {
+    if (this.match.cardBattle) return; // only the shared turn grant and explicit adapted effects
     const damageEvents = context.visual.damageEvents || [];
 
     const damageDealtToEnemies = damageEvents.reduce((total, event) => {

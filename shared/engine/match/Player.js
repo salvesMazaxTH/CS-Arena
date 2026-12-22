@@ -9,6 +9,7 @@ export class Player {
     // account reconnects or the reconnection window runs out.
     this.disconnected = false;
     this.selectedChampionKeys = [];
+    this.selectedLeaderId = null;
     this.emblems = [];
     // Emblem key -> id of the champion whose arrival triggered it (null when the
     // trigger was not an arrival). The opponent only sees revealed emblems.
@@ -40,6 +41,7 @@ export class Player {
 
   clearChampionSelection() {
     this.selectedChampionKeys = [];
+    this.selectedLeaderId = null;
   }
 
   isTeamSelected() {
