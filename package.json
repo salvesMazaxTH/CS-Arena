@@ -13,6 +13,11 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "lan": "node scripts/startLan.js",
+    "card-preview": "node scripts/startCardPreview.js",
+    "card-client": "node scripts/startCardClient.js",
+    "test:local-match": "node scripts/localMatchSmoke.js",
+    "test:local-client": "node scripts/localClientBrowserSmoke.js",
     "export-champions": "node exportChampionsToJson.js",
     "dev": "nodemon src/server.js",
     "damage-lab": "node scripts/damageEventLab.js"

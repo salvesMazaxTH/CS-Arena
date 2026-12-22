@@ -215,7 +215,7 @@ export function createOverlays({
             <div class="skill-meta-item">
               <span class="meta-label">${overlayLabel("cost")}</span>
               <span class="meta-value">
-                ${momentumCost} Momentum
+                ${momentumCost} ${champion.runtime?.cardBattle?"Energia":"Momentum"}
               </span>
             </div>
           `

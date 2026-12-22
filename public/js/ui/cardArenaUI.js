@@ -1,0 +1,113 @@
+import { championDB } from "/shared/data/championDB.js";
+import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics } from "/shared/engine/match/CardBattleState.js";
+import { cardArenaDecks } from "/shared/data/cardArenaCatalog.js";
+import { escapeHtml } from "/shared/ui/formatters.js";
+import { Champion } from "/shared/core/Champion.js";
+import { resolveText } from "/shared/i18n/locale.js";
+export class CardArenaStore {
+ constructor(catalog){this.catalog=catalog;this.userId=null;this.custom=[];this.selectedId=null;try{const v=JSON.parse(localStorage.getItem("csa.card.arena.decks")||"{}");this.custom=Array.isArray(v.custom)?v.custom.filter(d=>d.champions?.every(id=>Boolean(catalog[id]))):[];this.selectedId=v.selectedId??null;}catch{}}
+ getPrebuilt(){return cardArenaDecks(this.catalog);}
+ getCustom(){return this.custom;}
+ getAll(){return [...this.getPrebuilt(),...this.custom];}
+ getById(id){return this.getAll().find(t=>t.id===id)||null;}
+ getSelectedId(){return this.selectedId;}
+ setSelectedId(id){this.selectedId=id;this.save();}
+ save(){try{localStorage.setItem("csa.card.arena.decks",JSON.stringify({custom:this.custom,selectedId:this.selectedId}));}catch{}}
+ async load(){}
+}
+export const cardArt=(key)=>championDB[key]?.portrait||"/assets/portraits/placeholder.webp";
+const kindLabel=kind=>kind==="supporter"?"APOIADOR":kind==="tactic"?"TÁTICA":"CAMPEÃO";
+const domainNames={furia:"Fúria",fluxo:"Fluxo",natureza:"Natureza",montanha:"Montanha",tormenta:"Tormenta",trevas:"Trevas",devocao:"Devoção",neutra:"Neutro"};
+const domainColors={furia:["#cf4a20","#4a120a","#e0a862"],fluxo:["#2d7cc4","#0b2448","#c4dcec"],natureza:["#4a9a3c","#12301a","#c9d89a"],montanha:["#8a6b45","#2e2216","#d2bc94"],tormenta:["#9446f2","#1a0a4d","#c9a2f8"],trevas:["#34343a","#030304","#7c7c85"],devocao:["#fffaee","#b8a676","#e6c25a"],neutra:["#7b7a78","#1f1f20","#b49b72"]};
+const statDefs=[["HP","Vida","&#9829;"],["Attack","Ataque","&#9876;"],["Defense","Defesa","&#128737;&#65038;"],["Speed","Velocidade","&#10148;"]];
+const iconStats=c=>statDefs.map(([key,label,icon])=>'<span class="cardface-stat" title="'+label+'"><i>'+icon+'</i><b>'+escapeHtml(c[key]??0)+'</b></span>').join("");
+const domainsFor=c=>(Array.isArray(c.domains)?c.domains:[]).map(x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase());
+export function cardMarkup(key,{cost=true,leader=false}={}){
+ const c=championDB[key];if(!c)return "";
+ const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic",domains=domainsFor(c);
+ const palette=domainColors[domains[0]]??domainColors.neutra,second=domainColors[domains[1]]??palette;
+ const title=leader?"LÍDER":emblem?"TÁTICA – EMBLEMA":kindLabel(kind);
+ return '<span class="csa-card-frame" style="--card-top:'+palette[0]+';--card-bottom:'+second[1]+';--card-trim:'+palette[2]+'"><span class="cardface-name">'+escapeHtml(c.name)+'</span>'+(cost?'<span class="cardface-cost" title="Custo de invocação">'+(emblem?20:kind==="supporter"?10:kind==="champion"?15:c.cost??"?")+'</span>':"")+'<span class="cardface-art"><img src="'+escapeHtml(cardArt(key))+'" alt=""></span><span class="cardface-type">'+escapeHtml(title)+'</span><span class="cardface-rules">'+(unit?'<span class="cardface-stats">'+iconStats(c)+'</span><span class="cardface-rule-label">'+escapeHtml(c.passive?.name||"Habilidades")+'</span>':escapeHtml(c.faceText??(emblem?"Emblema permanente":"Tática")))+'</span></span>';
+}
+function descriptionText(entry,unit){
+ if(!entry)return "";
+ try{
+   const raw=typeof entry.description==="function"?entry.description.call(entry,unit):entry.description;
+   const value=resolveText(raw??"","pt");
+   return String(value??"").replace(/<[^>]*>/g,"").trim();
+ }catch{return "Descrição indisponível nesta prévia."}
+}
+export function openCardInspection(key,{leader=false,opening=false,canPlay=false,onPlay=null,hand=[],field=[]}={}){
+ const c=championDB[key];if(!c)return;
+ document.querySelector(".card-inspect-dialog")?.close();
+ const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic";
+ const data=unit?Champion.fromBaseData({...c,skills:ensureCombatantBasics(c.skills)}, "inspect",1):null;
+ const skillRows=unit?data.skills.map(skill=>{
+   const cost=energyCost(skill),description=descriptionText(skill,data);
+   return '<article class="card-inspect-skill"><header><strong>'+escapeHtml(skill.name||skill.key)+'</strong><span>'+(Number.isFinite(cost)?cost+' Energia':'Não adaptada')+'</span></header><p>'+escapeHtml(description||"Sem descrição cadastrada.")+'</p></article>';
+ }).join(""):"";
+ const statList=unit?statDefs.map(([key,label,icon])=>'<div><i>'+icon+'</i><span>'+label+'</span><b>'+escapeHtml(c[key]??0)+'</b></div>').join(""):"";
+ const extras=unit?[["Evasão","Evasion"],["Crítico","Critical"],["Roubo de Vida","LifeSteal"]].filter(([,k])=>Number(c[k])!==0&&c[k]!=null).map(([label,k])=>'<span>'+label+' '+escapeHtml(c[k])+'%</span>').join(""):"";
+ const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong><p>'+escapeHtml(descriptionText(c.passive,data)||"Nenhuma passiva.")+'</p></article>':"";
+ const dialog=document.createElement("dialog");dialog.className="card-inspect-dialog";
+ const price=opening?0:emblem?20:kind==="supporter"?10:unit?15:c.cost??0;
+ const conversion=key==="conversao_de_reserva",choicesHtml=conversion&&onPlay?'<div class="card-inspect-choices"><label>Descartar<select data-discard>'+hand.filter(k=>k!==key).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(championDB[k]?.name||k)+'</option>').join("")+'</select></label><label>Preparar Energia em<select data-target>'+field.map(u=>'<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name||u.id)+'</option>').join("")+'</select></label></div>':"";
+ dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema ativo até ser substituído.":"Tática."))+'</p></article>'+choicesHtml)+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
+ document.body.append(dialog);dialog.querySelector("[data-close]").onclick=()=>dialog.close();
+ dialog.querySelector("[data-play]")?.addEventListener("click",()=>{if(!canPlay)return;const choices=conversion?{discardId:dialog.querySelector("[data-discard]")?.value,targetId:dialog.querySelector("[data-target]")?.value}:null;if(conversion&&(!choices.discardId||!choices.targetId))return;dialog.close();onPlay?.(choices);});
+ dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+ dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+}
+export function deckSummary(team){
+ const other=team.champions.filter(id=>cardKind(championDB[id])!=="champion").length;
+ return '<div class="card-deck-title">'+escapeHtml(team.name)+'</div><div class="card-deck-meta">'+team.champions.length+'/15 cartas · '+other+' Apoiadores/Táticas</div><div class="card-deck-leader">'+(team.leaderId?"&#9819; L\u00edder: "+escapeHtml(championDB[team.leaderId]?.name||team.leaderId):"Escolha um L\u00edder")+'</div><div class="card-deck-strip">'+team.champions.slice(0,8).map(id=>'<img src="'+escapeHtml(cardArt(id))+'" alt="">').join("")+'</div>';
+}
+export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
+ const saved=store.getById(selectedId),selected=new Set(saved?.champions||[]);
+ const editing=store.custom.some(d=>d.id===saved?.id);
+ let leaderId=saved?.leaderId??null;
+ const panel=document.createElement("dialog");panel.className="card-deck-editor";
+ panel.innerHTML='<div class="card-editor-top"><div><span class="ui-eyebrow">COLEÇÃO · DECK</span><h2>Montar deck</h2></div><button class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><input class="card-editor-name" value="Novo deck" maxlength="40"><label class="card-editor-leader"><b>♛ Líder</b><select aria-label="Escolher Líder"></select><small>Este Campeão sempre estará na sua mão inicial.</small></label><div class="card-editor-catalog"></div><div class="card-editor-footer"><span class="card-editor-status"></span><button class="ui-btn ui-btn--primary" data-save>Salvar deck</button></div>';
+ document.body.append(panel);const grid=panel.querySelector(".card-editor-catalog"),status=panel.querySelector(".card-editor-status"),save=panel.querySelector("[data-save]");
+ const leaderSelect=panel.querySelector(".card-editor-leader select");
+ if(editing)panel.querySelector(".card-editor-name").value=saved.name;
+ const refresh=()=>{
+   if(!selected.has(leaderId))leaderId=null;
+   leaderSelect.innerHTML='<option value="">Escolha um Campeão do deck</option>'+[...selected].filter(id=>cardKind(store.catalog[id])==="champion").map(id=>'<option value="'+escapeHtml(id)+'">'+escapeHtml(store.catalog[id].name)+'</option>').join("");
+   leaderSelect.value=leaderId??"";
+   grid.innerHTML=Object.keys(store.catalog).map(id=>'<button type="button" data-id="'+id+'" class="arena-cardface '+(selected.has(id)?"selected":"")+(id===leaderId?" is-leader":"")+'">'+cardMarkup(id,{leader:id===leaderId})+'</button>').join("");
+   const other=[...selected].filter(id=>cardKind(store.catalog[id])!=="champion").length,valid=validateCardDeck([...selected],store.catalog,leaderId);
+   status.textContent=(!leaderId?'Escolha o L\u00edder. ': '')+selected.size+'/15 · '+other+'/5 Apoiadores/Táticas';
+   save.disabled=!valid.ok;
+ };
+ leaderSelect.addEventListener("change",()=>{leaderId=leaderSelect.value||null;refresh();});
+ grid.addEventListener("click",e=>{const id=e.target.closest("[data-id]")?.dataset.id;if(!id)return;if(selected.has(id))selected.delete(id);else if(selected.size<15)selected.add(id);refresh();});
+ panel.querySelector("[data-close]").onclick=()=>panel.close();
+ save.onclick=()=>{const name=panel.querySelector(".card-editor-name").value.trim()||"Novo deck";if(!validateCardDeck([...selected],store.catalog,leaderId).ok)return;const d={id:editing?saved.id:"custom-"+Date.now(),name,leaderId,champions:[...selected],emblems:[]};if(editing)store.custom=store.custom.map(old=>old.id===d.id?d:old);else store.custom.push(d);store.setSelectedId(d.id);panel.close();onSave(d);};
+ panel.addEventListener("close",()=>panel.remove(),{once:true});refresh();panel.showModal();
+}
+export function renderCardRail(view,playerTeam,{opening=false,locked=false,summon}={}){
+ if(!view||!playerTeam)return;
+ const own=view.teams.find(t=>t.team===playerTeam),opp=view.teams.find(t=>t.team!==playerTeam);
+ for(const [side,data] of [["player",own],["opponent",opp]]){
+  const local=side==="player",banner=document.getElementById(side+"LineupBanner"),chips=document.getElementById(side+"LineupChips");
+  if(!banner||!data)continue;
+  banner.classList.remove("hidden");banner.setAttribute("aria-hidden","false");banner.classList.add("card-arena-rail");
+  const value=view.momentum[data.team-1]||0;
+  banner.querySelector(".lineup-banner-title").innerHTML='<span>'+(local?"SUA MÃO":"MÃO ADVERSÁRIA")+' · '+data.handCount+'</span><span class="card-deck-counter" title="Cartas restantes">▤ '+data.deckCount+'</span><span class="card-pool" title="Momentum compartilhado"><b>'+value+'</b> / '+view.momentumCap+'<i style="width:'+(100*value/view.momentumCap)+'%"></i></span>';
+  chips.classList.add("card-arena-hand");
+  if(local)chips.innerHTML=(data.hand||[]).map(id=>{
+   const card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=emblem?20:kind==="supporter"?10:kind==="champion"?15:card.cost??0;
+   const can=opening?kind!=="tactic":(!locked&&view.turn>0&&(emblem||conversion&&data.hand.length>1&&data.field.length>0||kind!=="tactic"&&data.field.length<4)&&value>=price);
+   return '<button type="button" class="arena-cardface" data-id="'+id+'" '+(can?'data-playable="true"':'data-playable="false"')+' title="'+(opening?"Entrada gratuita":"Invocar · "+price+" Momentum")+'">'+cardMarkup(id,{cost:!opening,leader:id===data.leaderId})+'</button>';
+  }).join("")||'<span class="card-empty">Mão vazia</span>';
+  else chips.innerHTML=Array.from({length:data.handCount},()=>'<div class="arena-cardback" aria-label="Carta oculta"><span>✦</span></div>').join("")||'<span class="card-empty">Mão vazia</span>';
+  let active=banner.querySelector(".card-active-emblem");
+  if(!active){active=document.createElement("div");active.className="card-active-emblem";banner.appendChild(active);}
+  active.textContent=data.activeEmblem?"✦ "+(championDB[data.activeEmblem]?.name||"Emblema ativo"):"◇ Emblema vazio";
+  active.classList.toggle("is-filled",!!data.activeEmblem);
+  if(data.activeEmblem){const card=championDB[data.activeEmblem];active.innerHTML='<img src="'+escapeHtml(cardArt(data.activeEmblem))+'" alt=""><span>'+escapeHtml(card?.name||"Emblema ativo")+'</span>';active.onclick=()=>openCardInspection(data.activeEmblem);}
+  else active.onclick=null;
+  if(local)chips.querySelectorAll("button[data-id]").forEach(btn=>btn.onclick=()=>openCardInspection(btn.dataset.id,{leader:btn.dataset.id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:data.hand,field:data.field,onPlay:choices=>summon(btn.dataset.id,choices)}));
+ }
+}

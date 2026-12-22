@@ -230,7 +230,7 @@ async function start() {
     await store.load(session.user.id);
     // Stats are a bonus: a failed fetch just leaves the cards without them.
     loadTeamStats().then(() => !listView.hidden && renderList(), () => {});
-  } else if (!(clientEditMode.enabled && clientEditMode.autoLogin)) {
+  } else if (!(window.CSA_CONFIG?.localPlay || (clientEditMode.enabled && clientEditMode.autoLogin))) {
     location.href = "/";
     return;
   }

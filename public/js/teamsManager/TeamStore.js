@@ -3,6 +3,7 @@ import { generateId } from "/shared/utils/id.js";
 import { supabase } from "/js/auth/session.js";
 
 // Pre-account storage, read once to offer moving old teams into the account.
+const LAN_CUSTOM_KEY = "csa.lan.teams.v1";
 const LEGACY_CUSTOM_KEY = "csa.teams.custom";
 const legacyImportedKey = (userId) => `csa.teams.imported.${userId}`;
 
@@ -75,6 +76,21 @@ export class TeamStore {
     this.custom = [];
     this.selectedId = null;
     this.onSyncError = null;
+    this.localPlay = Boolean(globalThis.CSA_CONFIG?.localPlay);
+    if (this.localPlay) {
+      try {
+        const data = JSON.parse(localStorage.getItem(LAN_CUSTOM_KEY) || "{}");
+        this.custom = Array.isArray(data.teams) ? data.teams.map(normalizeCustomTeam).filter(Boolean) : [];
+        this.selectedId = typeof data.selectedId === "string" ? data.selectedId : null;
+      } catch { /* unavailable or malformed storage */ }
+    }
+  }
+
+  _saveLan() {
+    if (!this.localPlay) return;
+    try {
+      localStorage.setItem(LAN_CUSTOM_KEY, JSON.stringify({ teams: this.custom, selectedId: this.selectedId }));
+    } catch (error) { this.onSyncError?.(error); }
   }
 
   /** Binds the store to an account and pulls its teams and selection. */
@@ -162,6 +178,7 @@ export class TeamStore {
 
   setSelectedId(id) {
     this.selectedId = id || null;
+    this._saveLan();
     this._sync(
       supabase
         ?.from("profiles")
@@ -192,6 +209,7 @@ export class TeamStore {
     const index = this.custom.findIndex((entry) => entry.id === stamped.id);
     if (index >= 0) this.custom[index] = stamped;
     else this.custom.push(stamped);
+    this._saveLan();
 
     this._sync(supabase?.from("teams").upsert(rowFromTeam(stamped, this.userId)));
     return stamped;
@@ -199,6 +217,7 @@ export class TeamStore {
 
   deleteCustom(id) {
     this.custom = this.custom.filter((team) => team.id !== id);
+    this._saveLan();
     this._sync(supabase?.from("teams").delete().eq("id", id).eq("user_id", this.userId));
     if (this.selectedId === id) this.setSelectedId(null);
   }

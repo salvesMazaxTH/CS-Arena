@@ -235,11 +235,11 @@ export function updateChampionUI(champion, context) {
   const momentumValueEl = champion.el.querySelector(".momentum");
   const momentumFillEl = champion.el.querySelector(".momentum-fill");
 
-  const currentUnits = Math.floor(Number(champion.momentum) || 0);
-  const totalUnits = 100;
+  const currentUnits=champion.runtime?.cardBattle?Math.max(0,Math.floor(Number(champion.runtime.cardEnergy)||0)):Math.floor(Number(champion.momentum)||0);
+  const totalUnits=champion.runtime?.cardBattle?Math.max(4,currentUnits):100;
 
   if (momentumValueEl) {
-    momentumValueEl.textContent = String(currentUnits);
+    momentumValueEl.textContent=champion.runtime?.cardBattle?"⚡ "+currentUnits:String(currentUnits);
   }
 
   if (momentumFillEl) {
@@ -247,7 +247,7 @@ export function updateChampionUI(champion, context) {
     momentumFillEl.style.width = `${percent}%`;
   }
 
-  syncMomentumSlowdownWarning(champion.el, currentUnits);
+  if(champion.runtime?.cardBattle){champion.el.classList.add("card-arena-combatant");const warn=champion.el.querySelector(".momentum-slowdown-warning");if(warn)warn.hidden=true;}else syncMomentumSlowdownWarning(champion.el,currentUnits);
 
   // =========================
   // SEGMENTOS (HP)

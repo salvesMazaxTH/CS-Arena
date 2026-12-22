@@ -1,9 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
-
+import { localSolo } from "../local/runtimeMode.js";
 const config = window.CSA_CONFIG || {};
+const createClient = !localSolo && !config.localPlay && config.supabaseUrl && config.supabaseAnonKey
+  ? (await import("@supabase/supabase-js")).createClient
+  : null;
 
 export const supabase =
-  config.supabaseUrl && config.supabaseAnonKey
+  createClient
     ? // CSA shares its Supabase project with another game, so its tables live in "csa".
       createClient(config.supabaseUrl, config.supabaseAnonKey, {
         db: { schema: "csa" },

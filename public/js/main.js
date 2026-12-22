@@ -23,6 +23,14 @@ function hideOverlay(el) {
 // ============================================================
 
 import { championDB } from "/shared/data/championDB.js";
+import { makeCardArenaCatalog } from "/shared/data/cardArenaCatalog.js";
+import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics } from "/shared/engine/match/CardBattleState.js";
+import { CardArenaStore, deckSummary, openCardDeckEditor, renderCardRail, cardMarkup, openCardInspection } from "./ui/cardArenaUI.js";
+import {cardArena,localSolo,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
+import {createLocalMatchTransport} from "./local/localMatchTransport.js";
+const cardCatalog=cardArena?makeCardArenaCatalog():{};
+if(cardArena){Object.assign(championDB,cardCatalog);document.documentElement.classList.add("card-arena-mode");}
+let cardState=null;
 import { getDuoForCore } from "/shared/data/duos.js";
 import { validateTeamComposition } from "/shared/data/teams/index.js";
 import { TeamStore } from "./teamsManager/TeamStore.js";
@@ -71,13 +79,23 @@ applyIdentityPaletteCssVariables(document.documentElement);
 // The access token is re-read on every (re)connect so a refreshed session works.
 let accessToken = null;
 
-const socket = io({
-  autoConnect: false,
-  auth: (deliver) => deliver({ token: accessToken }),
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000,
-});
+async function createNetworkTransport(){
+  if(typeof window.io!=="function"){
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="/socket.io/socket.io.js";
+      script.onload=resolve;script.onerror=()=>reject(new Error("Servidor de partidas indisponível."));
+      document.head.append(script);
+    });
+  }
+  return window.io({
+    autoConnect:false,
+    auth:deliver=>deliver({token:accessToken}),
+    reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1000,
+  });
+}
+const socket=localSolo?createLocalMatchTransport():await createNetworkTransport();
+
 
 // A phone's console is out of reach mid-match, so client failures are echoed
 // to the server terminal (deduplicated and capped per session).
@@ -155,7 +173,7 @@ const activeChampions = new Map();
 
 // --- Pre-match hub ---
 const TEAM_SIZE = 8;
-const teamStore = new TeamStore({ editMode });
+const teamStore=cardArena?new CardArenaStore(cardCatalog):new TeamStore({editMode});
 let selectedHubTeamId = null;
 let matchmaking = false;
 // "player" picks your own team; "ai" picks the AI opponent's team.
@@ -365,7 +383,7 @@ socket.on("editModeUpdate", (serverEditMode = {}) => {
   mirrorEditMode(editMode);
   // Auto-login in edit mode: if server enabled autoLogin, fill username and join.
   // A signed-in account joins through enterWithAccount instead, after its teams load.
-  if (editMode.enabled && editMode.autoLogin && !currentUserId) {
+  if ((localSolo || window.CSA_CONFIG?.localPlay || (editMode.enabled && editMode.autoLogin)) && !currentUserId) {
     // 🔥 request slot automatically
     socket.emit("requestPlayerSlot");
   }
@@ -414,6 +432,7 @@ async function enterWithAccount() {
 }
 
 async function boot() {
+  if(localSolo){connectSocket();return;}
   try {
     const session = await getSession();
     accessToken = session?.access_token ?? null;
@@ -477,6 +496,7 @@ socket.on("connect", () => {
 });
 
 socket.on("connect_error", (error) => {
+  if(localSolo){loginMessage.textContent="Não foi possível iniciar a partida local: "+error.message;return;}
   if (error.message !== "unauthorized") return;
   loginMessage.textContent = currentUserId
     ? "Your session is no longer valid. Sign in again."
@@ -504,6 +524,7 @@ socket.on("playerAssigned", (data) => {
 
   hideOverlay(loginScreen);
   openHub();
+  if(cardArena&&!localSolo&&takeOnlineReadyFlag())queueMicrotask(()=>hubFindMatchBtn.click());
 
   // Mirror the arena so the local player always appears on top in blue
   const arena = document.querySelector(".arena");
@@ -667,6 +688,7 @@ window.addEventListener("beforeunload", function (e) {
 // ============================================================
 
 function isTeamPlayable(team) {
+  if(cardArena)return !!team&&validateCardDeck(team.champions,cardCatalog,team.leaderId).ok;
   return (
     !!team &&
     validateTeamComposition(team, { championDB, emblems: EMBLEMS, editMode }).ok
@@ -700,6 +722,12 @@ function renderHub() {
   document.getElementById("hubRenameBtn").hidden = !currentUserId;
   document.getElementById("hubSignOutBtn").hidden = !currentUserId;
 
+  if(cardArena){
+    document.getElementById("hubTitle").textContent=hubMode==="ai"?"Escolha o deck da IA":"Escolha seu deck";
+    document.getElementById("hubEyebrow").textContent="ARENA DE CARTAS";
+    const manage=document.querySelector('.hub-toolbar a');
+    if(manage){manage.textContent="Montar deck";manage.onclick=e=>{e.preventDefault();openCardDeckEditor(teamStore,d=>{selectedHubTeamId=d.id;renderHub();},selectedHubTeamId);};}
+  }
   const teams = teamStore.getAll();
   hubEmpty.hidden = teams.length > 0;
 
@@ -717,7 +745,7 @@ function renderHub() {
         <button type="button"
           class="hub-team-card ${team.id === selectedId ? "selected" : ""} ${playable ? "" : "is-invalid"}"
           data-team-id="${escapeHtml(team.id)}">
-          ${renderTeamSummary(team)}
+          ${cardArena?deckSummary(team):renderTeamSummary(team)}
           ${playable ? "" : '<span class="hub-team-invalid">Unavailable — fix it in Manage teams</span>'}
         </button>
       `;
@@ -734,8 +762,8 @@ function renderHub() {
       `;
 
   hubTeamGrid.innerHTML =
-    renderSection("Prebuilt", "Starter line-ups from the base game.", teamStore.getPrebuilt()) +
-    renderSection("My teams", "Saved to your account.", teamStore.getCustom());
+    renderSection(cardArena?"Deck inicial":"Prebuilt",cardArena?"15 cartas únicas com Líder.":"Starter line-ups from the base game.",teamStore.getPrebuilt()) +
+    renderSection(cardArena?"Meus decks":"My teams",cardArena?"Salvos neste dispositivo.":"Saved to your account.",teamStore.getCustom());
 
   updateHubActionState();
 }
@@ -750,7 +778,7 @@ function updateHubActionState() {
   hubCancelBtn.hidden = picksAiTeam || !matchmaking;
   // The AI takes the arena's free slot, so it needs you to be alone in it.
   hubPlayAiBtn.hidden = picksAiTeam || matchmaking;
-  hubPlayAiBtn.disabled = busy || !ownTeamPlayable || arenaPlayerCount > 1;
+  hubPlayAiBtn.disabled = busy || !ownTeamPlayable || (!cardArena&&arenaPlayerCount > 1);
 
   hubAiBackBtn.hidden = !picksAiTeam;
   hubAiBackBtn.disabled = botMatchStarting;
@@ -780,7 +808,7 @@ hubTeamGrid.addEventListener("click", (event) => {
 function takeSelectedHubTeam() {
   const team = teamStore.getById(selectedHubTeamId);
   const check = team
-    ? validateTeamComposition(team, { championDB, emblems: EMBLEMS, editMode })
+    ? (cardArena?validateCardDeck(team.champions,cardCatalog,team.leaderId):validateTeamComposition(team,{championDB,emblems:EMBLEMS,editMode}))
     : { ok: false, errors: ["Pick a team first."] };
   if (!check.ok) {
     hubStatus.textContent = check.errors[0];
@@ -788,7 +816,7 @@ function takeSelectedHubTeam() {
   }
 
   teamStore.setSelectedId(team.id);
-  playerRoster = team.champions.slice(0, TEAM_SIZE);
+  playerRoster = cardArena?[]:team.champions.slice(0,TEAM_SIZE);
   playerEmblems = team.emblems.slice();
   renderPlayerEmblemStrip();
   renderLineupBanner();
@@ -805,6 +833,7 @@ hubFindMatchBtn.addEventListener("click", () => {
   socket.emit("readyWithTeam", {
     teamId: team.id,
     champions: team.champions,
+    leaderId: team.leaderId,
     emblems: team.emblems,
   });
 });
@@ -818,6 +847,7 @@ hubCancelBtn.addEventListener("click", () => {
 
 hubPlayAiBtn.addEventListener("click", () => {
   if (!isTeamPlayable(teamStore.getById(selectedHubTeamId))) return;
+  if(cardArena&&!localSolo){teamStore.setSelectedId(selectedHubTeamId);goToMatchMode(false);return;}
   hubStatus.textContent = "";
   setHubMode("ai");
 });
@@ -840,8 +870,8 @@ hubAiStartBtn.addEventListener("click", () => {
   hubStatus.textContent = "Starting the match…";
   updateHubActionState();
   socket.emit("startBotMatch", {
-    playerTeam: { champions: team.champions, emblems: team.emblems },
-    botTeam: { champions: botTeam.champions, emblems: botTeam.emblems },
+    playerTeam: { champions: team.champions, leaderId: team.leaderId, emblems: team.emblems },
+    botTeam: { champions: botTeam.champions, leaderId: botTeam.leaderId, emblems: botTeam.emblems },
   });
 });
 
@@ -940,7 +970,7 @@ socket.on("matchResumed", ({ turn, score, checkpoint, phase, roster, firstChoice
 
   audioManager.playMusic(["main", "main2", "main2"]);
 
-  if (Array.isArray(roster)) playerRoster = roster.slice(0, TEAM_SIZE);
+  if (Array.isArray(roster)) playerRoster=cardArena?roster.slice():roster.slice(0,TEAM_SIZE);
   resetLineupMaterializationState();
 
   currentTurn = turn;
@@ -1161,6 +1191,7 @@ function lineupEntryStatus({ championKey, duo }) {
 }
 
 function renderLineupBanner() {
+  if(cardArena){paintCardRail();return;}
   if (!lineupBanner || !lineupChips) return;
   lineupChips.innerHTML = "";
   let hasAny = false;
@@ -1375,6 +1406,7 @@ function resolveSummonReminderRequest({ summoned }) {
  * line-up summon available — in that case the reminder is raised first.
  */
 function requestEndTurn() {
+  if(cardArena){endTurn();return;}
   if (hasConfirmedEndTurn || isSummonReminderOpen()) return;
 
   const summonable = getSummonableLineupChampions();
@@ -1405,6 +1437,7 @@ document.addEventListener("keydown", (event) => {
 
 endTurnBtn?.addEventListener("click", () => requestEndTurn());
 
+let firstChoiceLeaderId=null;
 function openFirstChoiceOverlay() {
   if (!firstChoiceOverlay) return;
   firstChoiceOverlay.classList.remove("hidden");
@@ -1420,16 +1453,15 @@ function openFirstChoiceOverlay() {
       ? championDB[champKey]?.name || champKey
       : `Slot ${idx + 1}`;
 
-    chip.innerHTML = renderLineupChipContent(
-      champKey && championDB[champKey] ? championDB[champKey] : null,
-      idx,
-    );
+    chip.innerHTML=cardArena?cardMarkup(champKey,{cost:false,leader:champKey===firstChoiceLeaderId}):renderLineupChipContent(champKey&&championDB[champKey]?championDB[champKey]:null,idx);
+    if(cardArena)chip.classList.add("arena-cardface");
 
     chip.addEventListener("click", (e) => {
       e.stopPropagation();
       const key = chip.dataset.championKey;
       if (!key) return;
-      chooseFirstChampion(key);
+      if(cardArena)openCardInspection(key,{leader:key===firstChoiceLeaderId,opening:true,canPlay:firstChoicePending,onPlay:()=>chooseFirstChampion(key)});
+      else chooseFirstChampion(key);
     });
 
     firstChoiceChips.appendChild(chip);
@@ -1481,9 +1513,10 @@ firstChoiceCancel?.addEventListener("click", () => {
 });
 
 // Socket events for first-choice flow
-socket.on("requestFirstChampionSelection", ({ roster, team }) => {
+socket.on("requestFirstChampionSelection", ({ roster, team, leaderId }) => {
+  firstChoiceLeaderId=leaderId??null;
   // roster: array of championKeys
-  if (Array.isArray(roster)) playerRoster = roster.slice(0, TEAM_SIZE);
+  if (Array.isArray(roster)) playerRoster=cardArena?roster.slice():roster.slice(0,TEAM_SIZE);
   resetLineupMaterializationState();
   firstChoicePending = true;
   firstChoiceSelected = null;
@@ -1525,7 +1558,8 @@ function createNewChampion(championData) {
     championData.team,
     { combatSlot: championData.combatSlot ?? null },
   );
-  champion.championKey = championData.championKey;
+  champion.championKey=championData.championKey;
+  if(cardArena){champion.runtime={...champion.runtime,...championData.runtime,cardBattle:true};champion.skills=ensureCombatantBasics(champion.skills); }
   champion.baseAttack = baseData.Attack;
   champion.baseDefense = baseData.Defense;
   champion.baseSpeed = baseData.Speed;
@@ -1696,8 +1730,8 @@ async function handleSkillUsage(button) {
 
   const cost = user.getSkillCost(skill);
 
-  if (!editMode.freeCostSkills && cost > user.momentum) {
-    alert(`Not enough Momentum.`);
+  if (!editMode.freeCostSkills && cost > (cardArena?currentEnergy(user):user.momentum)) {
+    alert(cardArena?"Energia insuficiente.":"Not enough Momentum.");
     user.updateUI(currentTurn);
     return;
   }
@@ -1764,7 +1798,16 @@ socket.on("skillApproved", async ({ userId, skillKey }) => {
 // Player's own banner stays owned by renderLineupBanner() (playerRoster-driven).
 // This one only fills the opponent's read-only banner from server-authoritative rosters.
 
+function paintCardRail(){
+  if(!cardArena||!cardState)return;
+  renderCardRail(cardState,playerTeam,{opening:firstChoicePending&&!firstChoiceResolved,locked:isResolvingTurn||gameEnded||hasConfirmedEndTurn,summon:(id,choices)=>{
+    if(firstChoicePending&&!firstChoiceResolved)chooseFirstChampion(id);
+    else if(choices)socket.emit("playCardTactic",{cardId:id,...choices});
+    else emitLineupSummon(id);
+  }});
+}
 function renderLineupBanners(lineupsByTeam = {}) {
+  if(cardArena){paintCardRail();return;}
   const opponentBanner = document.getElementById("opponentLineupBanner");
   const opponentChipsContainer = document.getElementById("opponentLineupChips");
   if (!opponentBanner || !opponentChipsContainer || playerTeam === null) return;
@@ -1824,6 +1867,12 @@ function renderLineupBanners(lineupsByTeam = {}) {
 // ============================================================
 
 socket.on("gameStateUpdate", (gameState) => {
+  if(cardArena&&gameState.cardBattle){
+    cardState=gameState.cardBattle;
+    const own=cardState.teams.find(t=>t.team===playerTeam);
+    if(pendingSummonChampionKey&&own&&!own.hand.includes(pendingSummonChampionKey))pendingSummonChampionKey=null;
+    paintCardRail();
+  }
   const serverEmblems = gameState?.playerEmblems?.[playerTeam] ?? [];
   if (
     playerTeam !== null &&
@@ -2108,7 +2157,7 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
 
   const claimBtn = document.createElement("button");
   claimBtn.className = "action-bar-skill-btn claim";
-  claimBtn.textContent = "CLAIM";
+  claimBtn.textContent=cardArena?"CLAIM · "+Math.min(champion.entityType==="minion"?4:6,2*currentEnergy(champion)):"CLAIM";
   claimBtn.title = CLAIM_DESCRIPTION;
 
   claimBtn.addEventListener("mouseenter", () =>
@@ -2120,6 +2169,15 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
   claimBtn.addEventListener("click", () => handleClaimUsage(champion));
 
   skillsBar.appendChild(claimBtn);
+  if(cardArena){
+    const energy=document.createElement("button");
+    energy.className="action-bar-skill-btn card-prepare";
+    energy.textContent="⚡ Preparar Energia · 15";
+    const side=cardState?.teams.find(t=>t.team===playerTeam);
+    energy.disabled=!side||cardState.momentum[playerTeam-1]<15||Boolean(side.field.find(f=>f.id===champion.id)?.energyPreparedThisTurn)||hasConfirmedEndTurn;
+    energy.onclick=()=>{socket.emit("prepareCardEnergy",{userId:champion.id});energy.disabled=true;};
+    skillsBar.appendChild(energy);
+  }
 
   champion.skills.forEach((skill) => {
     const isUlt = skill.isUltimate === true;
@@ -2129,7 +2187,7 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
     btn.className = "action-bar-skill-btn" + (isUlt ? " ultimate" : "");
     btn.dataset.championId = champion.id;
     btn.dataset.skillKey = skill.key;
-    btn.textContent = label;
+    btn.textContent=cardArena?label+" · "+energyCost(skill)+"⚡":label;
 
     btn.addEventListener("mouseenter", () =>
       showSkillOverlay(btn, skill, champion),
@@ -2147,9 +2205,9 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
       btn.title = "Cannot use contact skills while restricted.";
     }
 
-    if (isUlt) {
-      const cost = champion.getSkillCost(skill);
-      const hasResource = editMode.freeCostSkills || champion.momentum >= cost;
+    if (isUlt||cardArena) {
+      const cost=champion.getSkillCost(skill);
+      const hasResource=editMode.freeCostSkills||(cardArena?currentEnergy(champion):champion.momentum)>=cost;
       if (!hasResource) btn.disabled = true;
     }
 
