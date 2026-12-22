@@ -1,15 +1,20 @@
 {
-  "name": "coha-ucla-rpg",
+  "name": "csa-rpg-com-cartas",
   "type": "module",
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@fontsource-variable/montserrat": "5.3.1",
+    "@fontsource/chakra-petch": "5.3.1",
     "@supabase/supabase-js": "^2.116.0",
+    "boxicons": "2.1.4",
     "compression": "^1.8.1",
     "dotenv": "^18.0.1",
+    "esbuild": "0.28.2",
     "express": "^5.2.1",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.3",
+    "three": "0.160.0"
   },
   "scripts": {
     "start": "node src/server.js",
@@ -20,9 +25,21 @@
     "test:local-client": "node scripts/localClientBrowserSmoke.js",
     "export-champions": "node exportChampionsToJson.js",
     "dev": "nodemon src/server.js",
-    "damage-lab": "node scripts/damageEventLab.js"
+    "damage-lab": "node scripts/damageEventLab.js",
+    "vendor:client": "node scripts/prepareClientVendor.js",
+    "build:client": "node scripts/buildCardClient.js",
+    "postinstall": "npm run vendor:client",
+    "prestart": "npm run vendor:client",
+    "prelan": "npm run vendor:client",
+    "precard-preview": "npm run vendor:client",
+    "predev": "npm run vendor:client",
+    "jogar": "npm run build:client && electron desktop/main.cjs",
+    "build:desktop": "node scripts/buildDesktop.js",
+    "test:desktop": "node scripts/desktopSmoke.js"
   },
   "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "livereload": "^0.10.3",
     "nodemon": "^3.1.14",
     "playwright": "^1.62.1",

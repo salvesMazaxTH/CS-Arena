@@ -4,15 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050507" />
-    <title>Champion Showdown Arena</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
-      rel="stylesheet"
-    />
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
+    <title>CSA RPG com Cartas</title>
+    <link rel="stylesheet" href="/vendor/fonts/fonts.css" />
+    <link href="/vendor/boxicons/css/boxicons.min.css" rel="stylesheet" />
 
     <!-- Preserved (read-only) -->
     <link rel="stylesheet" href="./styles/base.css" />
@@ -57,7 +51,7 @@
           <circle cx="60" cy="30" r="4" fill="#ff8a3d" />
         </svg>
         <p class="ui-eyebrow" data-i18n="login.eyebrow">Turn-based arena duels</p>
-        <h1 class="login-title ui-title">Champion Showdown Arena</h1>
+        <h1 class="login-title ui-title">CSA RPG com Cartas</h1>
         <hr class="ui-rule" />
         <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
 
@@ -430,13 +424,13 @@
 
     <!-- ================= MANDATED END-OF-BODY BOILERPLATE ================= -->
     <div id="webgl-container" style="position:fixed;inset:0;pointer-events:none;z-index:9999;mix-blend-mode:screen"></div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <script src="/vendor/three/three.min.js"></script>
     <script type="importmap">
       {
         "imports": {
-          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-          "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2"
+          "three": "/vendor/three/three.module.js",
+          "three/addons/": "/vendor/three/addons/",
+          "@supabase/supabase-js": "/vendor/supabase/supabase.js"
         }
       }
     </script>

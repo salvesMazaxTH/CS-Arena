@@ -83,7 +83,7 @@ async function createNetworkTransport(){
   if(typeof window.io!=="function"){
     await new Promise((resolve,reject)=>{
       const script=document.createElement("script");
-      script.src="/socket.io/socket.io.js";
+      script.src="/vendor/socketio/socket.io.min.js";
       script.onload=resolve;script.onerror=()=>reject(new Error("Servidor de partidas indisponível."));
       document.head.append(script);
     });
@@ -774,7 +774,9 @@ function updateHubActionState() {
   const busy = matchmaking || botMatchStarting;
 
   hubFindMatchBtn.hidden = picksAiTeam || matchmaking;
-  hubFindMatchBtn.disabled = busy || !ownTeamPlayable;
+  hubFindMatchBtn.disabled = busy || !ownTeamPlayable || (cardArena && window.CSA_CONFIG?.standalone === true);
+  if(cardArena&&window.CSA_CONFIG?.standalone)hubFindMatchBtn.title="Servidor online será configurado na etapa 3.";
+  else hubFindMatchBtn.removeAttribute("title");
   hubCancelBtn.hidden = picksAiTeam || !matchmaking;
   // The AI takes the arena's free slot, so it needs you to be alone in it.
   hubPlayAiBtn.hidden = picksAiTeam || matchmaking;
