@@ -7,3 +7,7 @@
 - No build do cliente, CSA_ONLINE_SERVER_URL define a origem HTTP(S) do servidor. Para login no navegador, CSA_PUBLIC_SUPABASE_URL e CSA_PUBLIC_SUPABASE_ANON_KEY são os dados públicos do Supabase. O fluxo OAuth em app nativo e a publicação efetiva em um host externo serão tratados separadamente; não existe host de produção configurado neste checkout.
 - Testes: npm run test:online-match (quatro sockets reais), npm run test:online-client (interfaces web reais), npm run test:local-client (partida offline sem tráfego de rede).
 - O layout de cartas usa as 15 miniaturas nos decks. O jogador local fica embaixo (independentemente da equipe), com ações abaixo do seu campo.
+
+## Atualização local do Jogar.exe
+
+No checkout de desenvolvimento com Node instalado e o marcador .csa-dev-launch, o Jogar.exe verifica os arquivos de public, shared, configurações de build e dependências na abertura. Se mudaram, compila somente os arquivos do jogo em dist/desktop-live-client e carrega o resultado pelo protocolo local. Se nada mudou, reutiliza esse cliente; não precisa reempacotar Electron. O próprio executável continua incluindo uma versão autônoma, usada sem o checkout ou se a atualização local falhar. Mudanças em desktop/main.cjs ainda exigem recompilar o executável. Para uma distribuição sem repositório, a atualização remota exigirá um canal de releases configurado posteriormente.

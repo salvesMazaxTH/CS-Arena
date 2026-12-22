@@ -5,7 +5,9 @@ import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {prepareClientVendor} from "./prepareClientVendor.js";
 const root=fileURLToPath(new URL("../",import.meta.url));
-export const clientBuildDir=path.join(root,"dist","client");
+const outputName=process.env.CSA_CLIENT_OUTPUT||"client";
+if(!["client","desktop-live-client"].includes(outputName))throw Error("Invalid client output");
+export const clientBuildDir=path.join(root,"dist",outputName);
 
 async function list(dir){
  const files=[];
@@ -25,7 +27,7 @@ async function clearOutput(){
  const stat=await fs.lstat(clientBuildDir).catch(e=>e.code==="ENOENT"?null:Promise.reject(e));
  if(stat){
   const actual=await fs.realpath(clientBuildDir);
-  if(stat.isSymbolicLink()||actual!==path.join(distReal,"client")||!actual.startsWith(rootReal+path.sep))
+  if(stat.isSymbolicLink()||actual!==path.join(distReal,outputName)||!actual.startsWith(rootReal+path.sep))
     throw new Error("Refusing to clear unexpected build destination: "+actual);
   await fs.rm(clientBuildDir,{recursive:true,force:true});
  }

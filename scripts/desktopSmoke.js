@@ -22,6 +22,8 @@ try{
      assert.equal(result.ok,true,JSON.stringify(result));
      assert.equal(result.result.three,"160");
      assert.equal(result.result.origin,"csa://game");
+     assert.equal(result.result.nativeCloseIntercepted,true);
+     assert.equal(result.result.clientSource,process.env.CSA_DESKTOP_SMOKE_LIVE==="1"?"local-project":"embedded");
      assert.equal(result.externalRequests.length,0);
      console.log("PASS portable Jogar.exe: native game window, bundled assets, local AI and turn, no HTTP requests.",result.result);
      break;

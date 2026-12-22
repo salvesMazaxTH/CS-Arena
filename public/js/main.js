@@ -677,15 +677,17 @@ socket.on("opponentReconnected", () => {
 // ============================================================
 
 window.addEventListener("beforeunload", function (e) {
-  // Only show the warning if the user is logged in and not on the login screen
+  // Guard active matches only, not the hub or intentional mode changes.
   if (
     playerId !== null &&
     playerTeam !== null &&
-    !loginScreen.classList.contains("active") &&
+    mainContent.classList.contains("visible") &&
+    !window.__csaIntentionalNavigation &&
     !gameEnded
   ) {
     const confirmationMessage =
       "Are you sure you want to leave? You may lose your progress in the match.";
+    e.preventDefault();
     (e || window.event).returnValue = confirmationMessage; // For old browsers
     return confirmationMessage; // For modern browsers
   }
@@ -2187,7 +2189,9 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
   if(cardArena){
     const energy=document.createElement("button");
     energy.className="action-bar-skill-btn card-prepare";
-    energy.textContent="⚡ Preparar Energia · 15";
+    energy.textContent="⚡ +1";
+    energy.title="Preparar 1 Energia — 15 Momentum";
+    energy.setAttribute("aria-label","Preparar 1 Energia (15 Momentum)");
     const side=cardState?.teams.find(t=>t.team===playerTeam);
     energy.disabled=!side||cardState.momentum[playerTeam-1]<15||Boolean(side.field.find(f=>f.id===champion.id)?.energyPreparedThisTurn)||hasConfirmedEndTurn;
     energy.onclick=()=>{socket.emit("prepareCardEnergy",{userId:champion.id});energy.disabled=true;};

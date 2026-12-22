@@ -10,6 +10,7 @@ export function goToMatchMode(online,{ready=false}={}){
   const url=new URL(window.location.href);
   if(online)url.searchParams.set("online","1");else url.searchParams.delete("online");
   if(ready)url.searchParams.set("ready","1");else url.searchParams.delete("ready");
+  window.__csaIntentionalNavigation=true;
   window.location.assign(url.toString());
 }
 export function takeOnlineReadyFlag(){
