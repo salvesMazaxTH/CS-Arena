@@ -9,6 +9,7 @@ const ronanSkills = [
     key: "knuckle_flare",
     name: "Knuckle Flare",
 
+    energyCost: 2,
     bf: 90,
 
     contact: true,
@@ -46,6 +47,7 @@ const ronanSkills = [
     key: "say_that_again",
     name: "Say That Again",
 
+    energyCost: 1,
     bf: 60,
     tauntDuration: 2,
 
@@ -92,6 +94,7 @@ const ronanSkills = [
     key: "ignisars_temper",
     name: "Ignisar's Temper",
 
+    energyCost: 3,
     bf: 110,
     ragePercentAsBonus: 50,
 

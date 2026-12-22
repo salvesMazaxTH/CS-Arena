@@ -1,6 +1,10 @@
 export default {
+  unreleased: false,
+  domains: ["furia"],
+  cardType: "champion",
+  faceText: "Brawler ígneo que aquece os punhos com ataques básicos e converte o calor em dano.",
+
   name: "Kai",
-  releaseDate: "2026-02-19",
   portrait: "/assets/portraits/kai.webp",
 
   HP: 325,
@@ -9,6 +13,6 @@ export default {
   Speed: 55,
 
   elementalAffinities: ["fire"],
-  classKey: "brawler",
+
   species: ["human"],
 };

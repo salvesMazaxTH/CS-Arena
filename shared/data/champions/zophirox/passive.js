@@ -1,6 +1,7 @@
 import { formatChampionName } from "../../../ui/formatters.js";
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 
-export default {
+const zophiroxPassive = {
   key: "molting_cycle",
   name: "Molting Cycle",
 
@@ -128,3 +129,10 @@ export default {
     };
   },
 };
+
+withDescriptionParts(zophiroxPassive,
+  { en: "Each close-quarters exchange strips away Zophiróx's old hide until the stronger creature underneath emerges.", pt: "Cada troca de golpes de contato desgasta a pele velha de Zophiróx até revelar a criatura mais forte por baixo dela." },
+  function () { return { en: `Whenever Zophiróx deals or takes contact damage from an enemy, gain 1 Worn Skin stack and lose ${this.defenseLossPerStack}% Defense per stack. At ${this.moltThreshold} stacks, molt once: clear those Defense losses and his negative effects, gain +${this.evasionGained} permanent Evasion, and deal ${this.damageBonusPercent}% more damage for the rest of the match.`, pt: `Sempre que Zophiróx causa ou sofre dano de contato de um inimigo, ganha 1 acúmulo de Pele Gasta e perde ${this.defenseLossPerStack}% de Defesa por acúmulo. Com ${this.moltThreshold} acúmulos, troca de pele uma vez: remove essas perdas de Defesa e os efeitos negativos, recebe +${this.evasionGained} de Esquiva permanente e causa ${this.damageBonusPercent}% mais dano até o fim da partida.` }; },
+);
+
+export default zophiroxPassive;

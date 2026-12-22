@@ -1,6 +1,7 @@
 import { formatChampionName } from "../../../ui/formatters.js";
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 
-export default {
+const kaiPassive = {
   key: "kindled_fists",
   name: "Kindled Fists",
   flamingFistsDamage: 30,
@@ -74,3 +75,10 @@ export default {
     };
   },
 };
+
+withDescriptionParts(kaiPassive,
+  { en: "Every strike leaves a coal glowing in Kai's fists; Living Ember turns that coal into a blaze.", pt: "Cada golpe deixa uma brasa nos punhos de Kai; a Brasa Viva transforma essa centelha em incêndio." },
+  function () { return { en: `Basic Strike deals +${this.flamingFistsDamage} bonus damage and applies Burning unless the target is aligned with Earth, Water, or Fire. While Living Ember is active, all Kai's attacks deal +${this.livingEmberBonusDamage} bonus damage and apply Burning for ${this.livingEmberBurnDuration} turns, regardless of affinity.`, pt: `Ataques Básicos causam +${this.flamingFistsDamage} de dano adicional e aplicam Queimando, exceto contra alvos de Terra, Água ou Fogo. Enquanto a Brasa Viva estiver ativa, todos os ataques de Kai causam +${this.livingEmberBonusDamage} de dano e aplicam Queimando por ${this.livingEmberBurnDuration} turnos, independentemente da afinidade.` }; },
+);
+
+export default kaiPassive;

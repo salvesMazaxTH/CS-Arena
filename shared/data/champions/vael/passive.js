@@ -1,4 +1,6 @@
-export default {
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
+
+const vaelPassive = {
   key: "flawseeking_blade",
   name: "Flawseeking Blade",
 
@@ -41,3 +43,10 @@ export default {
     });
   },
 };
+
+withDescriptionParts(vaelPassive,
+  { en: "Every clean opening teaches Vael's blade where to find the next one.", pt: "Cada abertura bem aproveitada ensina à lâmina de Vael onde encontrar a próxima." },
+  function () { return { en: `Each critical hit permanently increases Vael's Critical by ${this.critBuff} percentage points. When his Critical is above ${this.critThreshold}%, his critical damage bonus becomes ${this.enhancedCritBonus}%.`, pt: `Cada acerto crítico aumenta permanentemente o Crítico de Vael em ${this.critBuff} pontos percentuais. Quando o Crítico dele passa de ${this.critThreshold}%, o bônus de dano crítico passa a ${this.enhancedCritBonus}%.` }; },
+);
+
+export default vaelPassive;

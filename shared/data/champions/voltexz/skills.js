@@ -1,4 +1,5 @@
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { SkillHits } from "../../../engine/combat/SkillHits.js";
 import { effectConnected } from "../../../engine/combat/effectApplication.js";
 import { formatChampionName } from "../../../ui/formatters.js";
@@ -60,7 +61,7 @@ const voltexzSkills = [
 
   {
     key: "twin_lightnings",
-    name: "Twin Lightnings",
+    energyCost: 2,    name: "Twin Lightnings",
 
     bf: 45,
     contact: false,
@@ -132,7 +133,7 @@ const voltexzSkills = [
 
   {
     key: "static_shock",
-    name: "Static Shock",
+    energyCost: 2,    name: "Static Shock",
 
     bf: 20,
     paralyzeDuration: 2,
@@ -188,7 +189,7 @@ const voltexzSkills = [
 
   {
     key: "cataclysmic_discharge",
-    name: "Cataclysmic Discharge",
+    energyCost: 4,    name: "Cataclysmic Discharge",
 
     bf: 185,
 
@@ -237,5 +238,20 @@ const voltexzSkills = [
     },
   },
 ];
+
+applyDescriptionParts(voltexzSkills, {
+  twin_lightnings: {
+    flavor: { en: "Voltexz splits one storm into two bolts and sends them wherever she chooses.", pt: "Voltexz divide uma tempestade em dois raios e os envia aos alvos que escolher." },
+    mechanics: { en: "Deals two separate hits of magical Lightning damage, each equal to 45% of Attack. Choose one or two enemies; both hits may target the same enemy.", pt: "Causa dois acertos separados de dano mágico de Relâmpago, cada um igual a 45% do Ataque. Escolha um ou dois inimigos; os dois acertos podem atingir o mesmo alvo." },
+  },
+  static_shock: {
+    flavor: { en: "A crackling pulse locks the chosen foe in place.", pt: "Uma descarga crepitante paralisa o inimigo escolhido." },
+    mechanics() { return { en: `Deals magical Lightning damage equal to ${this.bf}% of Attack. If the hit connects, applies Paralyzed for ${this.paralyzeDuration} turns.`, pt: `Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos.` }; },
+  },
+  cataclysmic_discharge: {
+    flavor: { en: "Voltexz releases the storm she has been holding back in one catastrophic strike.", pt: "Voltexz solta, num único golpe catastrófico, a tempestade que vinha contendo." },
+    mechanics() { return { en: `Deals magical Lightning damage equal to ${this.bf}% of Attack to the chosen enemy. After it resolves, Voltexz discards up to 2 of her remaining Energy.`, pt: `Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque ao inimigo escolhido. Depois da resolução, Voltexz descarta até 2 Energias restantes.` }; },
+  },
+});
 
 export default voltexzSkills;

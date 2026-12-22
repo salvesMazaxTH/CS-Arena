@@ -1,6 +1,11 @@
 export default {
+  unreleased: false,
+  domains: ["tormenta"],
+  cardType: "champion",
+  faceText: "Maga de Relâmpago que marca Condutores para causar mais dano, mas sofre recuo ao usar habilidades.",
+
+
   name: "Voltexz",
-  releaseDate: "2026-02-06",
   portrait: "/assets/portraits/voltexz.webp",
   HP: 295,
   Attack: 360,
@@ -8,6 +13,6 @@ export default {
   Speed: 105,
 
   elementalAffinities: ["lightning"],
-  classKey: "mage",
+
   species: ["elemental", "divinity"],
 };

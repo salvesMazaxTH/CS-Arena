@@ -1,5 +1,7 @@
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { formatChampionName } from "../../../ui/formatters.js";
+import { composeDescription } from "../../../ui/descriptionText.js";
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import totalBlock from "../generic/totalBlock.js";
 import { HealEvent } from "../../../engine/combat/HealEvent.js";
 
@@ -14,17 +16,26 @@ const tharoxSkills = [
 
   {
     key: "primeval_taunt",
-    name: "Primeval Taunt",
+    energyCost: 3,    name: "Primeval Taunt",
     tauntDuration: 1,
     damageReductionAmount: 12,
     damageReductionDuration: 2,
     contact: false,
     priority: 3,
-    description() {
+    flavorText() {
       return {
-        en: `Tharox draws the attention of all enemies to himself for <b>${this.tauntDuration}</b> turn(s), daring them to strike against his immovable bulk. He gains <b>${this.damageReductionAmount}%</b> <b>Damage Reduction</b> (except <b>Absolute Damage</b>) for <b>${this.damageReductionDuration}</b> turn(s). Consecutive uses have an exponentially lower chance of success (resets on failure or using another skill.)`,
-        pt: `Tharox atrai a atenção de todos os inimigos para si por <b>${this.tauntDuration}</b> turno(s), desafiando-os a golpear sua massa imóvel. Ele ganha <b>${this.damageReductionAmount}%</b> de <b>Redução de Dano</b> (exceto <b>Dano Absoluto</b>) por <b>${this.damageReductionDuration}</b> turno(s). Usos consecutivos têm uma chance de sucesso exponencialmente menor (reinicia ao falhar ou ao usar outra habilidade.)`,
+        en: "Tharox does not chase his enemies. He anchors himself in the field, making every opponent feel that the path forward leads through him.",
+        pt: "Tharox não persegue os inimigos. Ele finca seu peso no campo e faz cada adversário sentir que qualquer caminho passa por ele.",
       };
+    },
+    mechanicsDescription() {
+      return {
+        en: `Tharox gains ${this.damageReductionAmount}% Damage Reduction for ${this.damageReductionDuration} turns before the taunt check; he keeps it even if the taunt fails. First use has a 100% success chance. Each consecutive use divides that chance by 3; failure or a full turn without using this skill resets the streak. On success, all living enemies are Taunted for ${this.tauntDuration} turn. While Taunted, they cannot use CLAIM, and redirectable skills targeting enemies are redirected to Tharox. Absolute Damage ignores his Damage Reduction.`,
+        pt: `Tharox ganha ${this.damageReductionAmount}% de Redução de Dano por ${this.damageReductionDuration} turnos antes da tentativa de Provocação; ele mantém a redução mesmo se ela falhar. A primeira tentativa tem 100% de chance de sucesso. Cada uso consecutivo divide essa chance por 3; uma falha ou um turno inteiro sem usar esta skill reinicia a sequência. Se tiver sucesso, todos os inimigos vivos ficam Provocados por ${this.tauntDuration} turno. Enquanto estiverem Provocados, não podem usar CLAIM, e habilidades redirecionáveis com alvo inimigo são desviadas para Tharox. Dano Absoluto ignora a Redução de Dano.`,
+      };
+    },
+    description() {
+      return composeDescription(this.flavorText(), this.mechanicsDescription());
     },
 
     targetSpec: ["self"],
@@ -91,17 +102,19 @@ const tharoxSkills = [
 
   {
     key: "carapace_impact",
-    name: "Carapace Impact",
+    energyCost: 1,    name: "Carapace Impact",
     maxDefScaling: 80,
     minDefScaling: 35,
     noRiskPenaltyPercent: 20,
+    baseFactorLabel() { return `${this.maxDefScaling}–${this.minDefScaling}% DEF`; },
+    baseFactorShortLabel() { return `${this.maxDefScaling}–${this.minDefScaling}% DEF`; },
     damageMode: "standard",
     contact: true,
     priority: 0,
     description() {
       return {
-        en: `Tharox crashes into the chosen target with the overwhelming weight of his stone-like frame, dealing damage equal to <b>${this.maxDefScaling}%</b> of his <b>Defense</b> at full health. The more wounded he becomes, the less force he can bring to bear — his devastating strength waning down to <b>${this.minDefScaling}%</b> as his colossal body begins to falter. If he has taken no damage this turn or the previous one, his own caution costs him <b>${this.noRiskPenaltyPercent}%</b> of that damage.`,
-        pt: `Tharox se lança contra o alvo escolhido com o peso avassalador de seu corpo de pedra, causando dano igual a <b>${this.maxDefScaling}%</b> de sua <b>Defesa</b> quando está com vida cheia. Quanto mais ferido fica, menos força consegue empregar — seu poder devastador cai até <b>${this.minDefScaling}%</b> conforme seu corpo colossal começa a falhar. Se não sofreu dano neste turno nem no anterior, sua própria cautela lhe custa <b>${this.noRiskPenaltyPercent}%</b> desse dano.`,
+        en: `Tharox crashes into the chosen target with the overwhelming weight of his stone-like frame. The more wounded he becomes, the less force he can bring to bear. If he has taken no damage this turn or the previous one, his own caution costs him <b>${this.noRiskPenaltyPercent}%</b> of that damage.`,
+        pt: `Tharox se lança contra o alvo escolhido com o peso avassalador de seu corpo de pedra. Quanto mais ferido fica, menos força consegue empregar. Se não sofreu dano neste turno nem no anterior, sua própria cautela lhe custa <b>${this.noRiskPenaltyPercent}%</b> desse dano.`,
       };
     },
     targetSpec: ["enemy"],
@@ -140,7 +153,7 @@ const tharoxSkills = [
 
   {
     key: "apotheosis_of_the_monolith",
-    name: "Apotheosis of the Monolith",
+    energyCost: 3,    name: "Apotheosis of the Monolith",
 
     effectDuration: 2,
     defBonusWhileShielded: 20,
@@ -156,10 +169,10 @@ const tharoxSkills = [
       return {
         en: `Tharox unleashes the Apotheosis of the Monolith, becoming an immovable force of living stone for <b>${this.effectDuration}</b> turn(s). His immense frame hardens further, granting him a <b>SupremeShield</b> and +<b>${this.defBonusWhileShielded}</b> <b>Defense</b> while the shield endures.
 
-        The power of the Monolith restores his strength as it manifests, healing him based on his bonus <b>Defense</b>. When the <b>SupremeShield</b> is broken, that stored power surges back through his body, restoring <b>HP</b> equal to <b>${this.healingUponShieldBreakPercent}%</b> of his bonus <b>Defense</b>.`,
+        The power of the Monolith restores his strength as it manifests, healing him based on his bonus <b>Defense</b>. When the <b>SupremeShield</b> is broken, that stored power surges back through his body, restoring <b>HP</b> equal to <b>${this.healingUponShieldBreakPercent}%</b> of his bonus <b>Defense</b>. After resolving, Tharox discards <b>1 Energy</b>.`,
         pt: `Tharox libera a Apoteose do Monólito, tornando-se por <b>${this.effectDuration}</b> turno(s) uma força inamovível de pedra viva. Seu corpo imenso se enrijece ainda mais, concedendo-lhe um <b>Escudo Supremo</b> e +<b>${this.defBonusWhileShielded}</b> de <b>Defesa</b> enquanto o escudo perdurar.
 
-        O poder do Monólito restaura suas forças assim que se manifesta, curando-o proporcionalmente à sua <b>Defesa</b> bônus. Quando o <b>Escudo Supremo</b> se rompe, esse poder acumulado retorna com força por seu corpo, restaurando <b>HP</b> igual a <b>${this.healingUponShieldBreakPercent}%</b> de sua <b>Defesa</b> bônus.`,
+        O poder do Monólito restaura suas forças assim que se manifesta, curando-o proporcionalmente à sua <b>Defesa</b> bônus. Quando o <b>Escudo Supremo</b> se rompe, esse poder acumulado retorna com força por seu corpo, restaurando <b>HP</b> igual a <b>${this.healingUponShieldBreakPercent}%</b> de sua <b>Defesa</b> bônus. Após resolver, Tharox descarta <b>1 Energia</b>.`,
       };
     },
 
@@ -358,5 +371,16 @@ const tharoxSkills = [
     },
   },
 ];
+
+applyDescriptionParts(tharoxSkills, {
+  carapace_impact: {
+    flavor: { en: "Tharox turns the weight of his stone shell into a charge that weakens as he is worn down.", pt: "Tharox transforma o peso da couraça de pedra em uma investida que perde força conforme ele se desgasta." },
+    mechanics() { return { en: `Deals physical damage based on Tharox's Defense: from ${this.minDefScaling}% of Defense at 0% HP to ${this.maxDefScaling}% at full HP. If he took no damage this turn or the previous turn, this damage is reduced by ${this.noRiskPenaltyPercent}%.`, pt: `Causa dano físico baseado na Defesa de Tharox: de ${this.minDefScaling}% da Defesa com 0% de HP até ${this.maxDefScaling}% com o HP cheio. Se ele não sofreu dano neste turno nem no anterior, esse dano é reduzido em ${this.noRiskPenaltyPercent}%.` }; },
+  },
+  apotheosis_of_the_monolith: {
+    flavor: { en: "The Monolith raises an unbreakable bulwark around Tharox, then returns some of its force when it falls.", pt: "O Monólito ergue uma barreira suprema ao redor de Tharox e devolve parte da força quando ela cai." },
+    mechanics() { return { en: `For ${this.effectDuration} turns, gain a Supreme Shield and +${this.defBonusWhileShielded} Defense. On activation, heal HP equal to the Defense bonus. When the shield breaks from damage, heal ${this.healingUponShieldBreakPercent}% of that bonus; if it expires intact, heal the same amount then. After resolving, discard 1 attached Energy if available.`, pt: `Por ${this.effectDuration} turnos, recebe um Escudo Supremo e +${this.defBonusWhileShielded} de Defesa. Ao ativar, recupera HP igual ao bônus de Defesa. Quando o escudo é quebrado por dano, recupera ${this.healingUponShieldBreakPercent}% desse bônus; se expirar intacto, recupera o mesmo valor ao expirar. Após resolver, descarta 1 Energia anexada, se houver.` }; },
+  },
+});
 
 export default tharoxSkills;

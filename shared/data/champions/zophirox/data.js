@@ -1,6 +1,10 @@
 export default {
+  unreleased: false,
+  domains: ["natureza"],
+  cardType: "champion",
+  faceText: "Predador corrosivo que se desgasta ao trocar golpes; ao trocar de pele, ganha Esquiva e dano permanentes.",
+
   name: "Zophiróx",
-  releaseDate: "2026-09-29",
   portrait: "/assets/portraits/zophirox.webp",
 
   HP: 345,
@@ -8,7 +12,6 @@ export default {
   Defense: 110,
   Speed: 75,
 
-  classKey: "brawler",
   species: ["demihuman", "saurian"],
 
   elementalAffinities: ["poison"],

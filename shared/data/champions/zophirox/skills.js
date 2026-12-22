@@ -2,6 +2,7 @@ import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { effectConnected } from "../../../engine/combat/effectApplication.js";
 import { TargetFilter } from "../../../engine/combat/targetFilter.js";
 import { formatChampionName } from "../../../ui/formatters.js";
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import basicStrike from "../generic/basicStrike.js";
 
 const CORROSION_KEY = "zophirox_corrosion";
@@ -25,7 +26,7 @@ const zophiroxSkills = [
   // =========================
   {
     key: "caustic_rend",
-    name: "Caustic Rend",
+    energyCost: 1,    name: "Caustic Rend",
 
     bf: 55,
     defenseShredPercent: 20,
@@ -122,7 +123,7 @@ const zophiroxSkills = [
 
   {
     key: "hardened_scales",
-    name: "Hardened Scales",
+    energyCost: 2,    name: "Hardened Scales",
 
     baseShield: 5,
     shieldPerWornSkin: 5,
@@ -173,7 +174,7 @@ const zophiroxSkills = [
 
   {
     key: "corrosive_maw",
-    name: "Corrosive Maw",
+    energyCost: 3,    name: "Corrosive Maw",
 
     isUltimate: true,
     momentumCost: 55,
@@ -231,5 +232,20 @@ const zophiroxSkills = [
     },
   },
 ];
+
+applyDescriptionParts(zophiroxSkills, {
+  caustic_rend: {
+    flavor: { en: "Zophiróx rakes the foe and leaves acid and venom working in the wound.", pt: "Zophiróx rasga o inimigo e deixa ácido e veneno agirem dentro da ferida." },
+    mechanics() { return { en: `Deals physical damage equal to ${this.bf}% of Attack. On a connected hit, applies Corroded for ${this.corrosionDuration} turns (−${this.defenseShredPercent}% Defense) and ${this.poisonedStacks} Poisoned stacks. Hitting an already Corroded target refreshes that effect instead of stacking it.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se acertar, aplica Corroído por ${this.corrosionDuration} turnos (−${this.defenseShredPercent}% de Defesa) e ${this.poisonedStacks} acúmulos de Envenenado. Atingir um alvo já Corroído renova esse efeito, sem acumulá-lo.` }; },
+  },
+  hardened_scales: {
+    flavor: { en: "Every poisoned foe and every worn scale hardens Zophiróx against the next blow.", pt: "Cada inimigo envenenado e cada escama gasta endurecem Zophiróx contra o próximo golpe." },
+    mechanics() { return { en: `Gain ${this.baseShield} Shield, plus ${this.shieldPerWornSkin} for each Worn Skin stack and ${this.shieldPerAfflictedEnemy} for each enemy that is Poisoned or Corroded. This Shield decays by ${this.shieldDecay} per turn.`, pt: `Recebe ${this.baseShield} de Escudo, mais ${this.shieldPerWornSkin} por acúmulo de Pele Gasta e ${this.shieldPerAfflictedEnemy} por inimigo Envenenado ou Corroído. Esse Escudo decai ${this.shieldDecay} por turno.` }; },
+  },
+  corrosive_maw: {
+    flavor: { en: "Zophiróx empties every venom gland into one crushing bite.", pt: "Zophiróx esvazia todas as glândulas de veneno numa única mordida esmagadora." },
+    mechanics() { return { en: `Deals physical damage equal to ${this.bf}% of Attack. If the target is at or below ${this.weakenedHpPercent}% of its Max HP, deal ${this.weakenedBonusDamage} bonus damage. On a connected hit, apply ${this.poisonedStacks} Poisoned stacks.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se o alvo estiver com ${this.weakenedHpPercent}% ou menos do HP Máximo, causa ${this.weakenedBonusDamage} de dano adicional. Se acertar, aplica ${this.poisonedStacks} acúmulos de Envenenado.` }; },
+  },
+});
 
 export default zophiroxSkills;

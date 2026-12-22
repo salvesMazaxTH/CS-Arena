@@ -12,7 +12,8 @@ const akaneSkills = [
   {
     key: "violet_slash",
     name: "Violet Slash",
-    bf: 65,
+    energyCost: 1,
+    bf: 70,
     bleedingStacks: 1,
     contact: true,
     damageMode: "standard",
@@ -64,15 +65,18 @@ const akaneSkills = [
   {
     key: "bloodbath",
     name: "Bloodbath",
-    lifeStealBuff: 95,
+    energyCost: 2,
+    lifeStealBuff: 50,
     buffDuration: 2,
     edgeDamagePercent: 18,
+    baseFactorLabel() { return `+${this.edgeDamagePercent}% ATQ no primeiro golpe`; },
+    baseFactorShortLabel() { return `+${this.edgeDamagePercent}% ATQ 1º golpe`; },
     priority: 0,
 
     description() {
       return {
-        en: `The demon beneath Akane's calm surfaces to feed. For <b>${this.buffDuration}</b> turn(s) she gains <b>+${this.lifeStealBuff}%</b> <b>Life Steal</b>, every cut she lands flowing back into her as <b>HP</b>. The first blow she lands while the fury lasts is driven home with an extra <b>${this.edgeDamagePercent}%</b> of her <b>Attack</b>.`,
-        pt: `O demônio sob a calma de Akane emerge para se alimentar. Por <b>${this.buffDuration}</b> turno(s) ela ganha <b>+${this.lifeStealBuff}%</b> de <b>Roubo de Vida</b>, todo corte que ela acerta fluindo de volta como <b>HP</b>. O primeiro golpe que ela acertar enquanto o furor durar é cravado com um extra de <b>${this.edgeDamagePercent}%</b> de seu <b>Ataque</b>.`,
+        en: `The demon beneath Akane's calm surfaces to feed. For <b>${this.buffDuration}</b> turn(s) she gains <b>+${this.lifeStealBuff}%</b> <b>Life Steal</b>, every cut she lands flowing back into her as <b>HP</b>. Her first hit while the fury lasts gains bonus damage.`,
+        pt: `O demônio sob a calma de Akane emerge para se alimentar. Por <b>${this.buffDuration}</b> turno(s), ela ganha <b>+${this.lifeStealBuff}%</b> de <b>Roubo de Vida</b>, e cada corte que acerta retorna como <b>HP</b>. Seu primeiro golpe durante o furor causa dano bônus.`,
       };
     },
 
@@ -122,13 +126,13 @@ const akaneSkills = [
   {
     key: "violet_onslaught",
     name: "Violet Onslaught",
-    bf: 95,
+    bf: 140,
+    energyCost: 3,
     contact: true,
     damageMode: "standard",
     hitVfx: "multislash",
     hitVfxPalette: "violet",
     isUltimate: true,
-    momentumCost: 55,
     priority: 0,
 
     description() {

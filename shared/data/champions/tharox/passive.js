@@ -1,8 +1,9 @@
 import { formatChampionName } from "../../../ui/formatters.js";
 import { HealEvent } from "../../../engine/combat/HealEvent.js";
 import { resolveText } from "../../../i18n/locale.js";
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 
-export default {
+const tharoxPassive = {
   key: "unyielding_mass",
   name: "Unyielding Mass",
   stacksNeeded: 3,
@@ -20,6 +21,30 @@ export default {
 
   hookScope: {
     onAfterDmgTaking: "defender",
+    onActionResolved: "actionSource",
+  },
+
+  onActionResolved({ owner, actionSource, skill, context }) {
+    if (actionSource !== owner || skill?.key !== "apotheosis_of_the_monolith") return;
+
+    owner.runtime ??= {};
+    const energy = Math.max(0, Number(owner.runtime.cardEnergy) || 0);
+    const discarded = Math.min(1, energy);
+    if (discarded === 0) return;
+
+    owner.runtime.cardEnergy = energy - discarded;
+    context?.registerResourceChange({
+      target: owner,
+      amount: -discarded,
+      sourceId: owner.id,
+      resourceType: "energy",
+    });
+    return {
+      log: {
+        en: `${formatChampionName(owner)} discards ${discarded} Energy after resolving <b>Apotheosis of the Monolith</b>.`,
+        pt: `${formatChampionName(owner)} descarta ${discarded} de Energia após resolver <b>Apoteose do Monólito</b>.`,
+      },
+    };
   },
 
   onAfterDmgTaking({ attacker, owner, actualDmg, context }) {
@@ -94,3 +119,10 @@ export default {
     }
   },
 };
+
+withDescriptionParts(tharoxPassive,
+  { en: "Every blow adds weight to Tharox's resolve; when his Inertia peaks, the Monolith makes him harder to move.", pt: "Cada golpe aumenta a determinação de Tharox; quando a Inércia chega ao limite, o Monólito o torna ainda mais difícil de derrubar." },
+  function () { return { en: `Whenever Tharox takes damage, gain 1 Inertia. At ${this.stacksNeeded} stacks, consume them for +${this.defBonus} permanent Defense. If his HP is at or below ${this.sustainHpThreshold * 100}%, also heal ${this.healingPerMaxHP * 100}% of Max HP per ${this.defensePerHealingStep} Defense and gain a shield equal to ${this.shieldPercentage * 100}% of Max HP.`, pt: `Sempre que Tharox sofre dano, ganha 1 de Inércia. Com ${this.stacksNeeded} acúmulos, consome-os para receber +${this.defBonus} de Defesa permanente. Se o HP estiver em ${this.sustainHpThreshold * 100}% ou menos, também recupera ${this.healingPerMaxHP * 100}% do HP Máximo por cada ${this.defensePerHealingStep} de Defesa e ganha um Escudo igual a ${this.shieldPercentage * 100}% do HP Máximo.` }; },
+);
+
+export default tharoxPassive;

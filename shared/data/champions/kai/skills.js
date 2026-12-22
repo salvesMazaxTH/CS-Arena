@@ -1,4 +1,5 @@
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { SkillHits } from "../../../engine/combat/SkillHits.js";
 import { formatChampionName } from "../../../ui/formatters.js";
 import basicStrike from "../generic/basicStrike.js";
@@ -18,7 +19,7 @@ const kaiSkills = [
   },
   {
     key: "quick_hook",
-    name: "Quick Hook",
+    energyCost: 1,    name: "Quick Hook",
     bf: 60,
     contact: true,
     damageMode: "standard",
@@ -59,7 +60,7 @@ const kaiSkills = [
 
   {
     key: "living_ember_stance",
-    name: "Living Ember Stance",
+    energyCost: 1,    name: "Living Ember Stance",
     contact: false,
     damageReduction: 25,
     counterAtkDmg: 35,
@@ -227,11 +228,11 @@ const kaiSkills = [
   },
   {
     key: "blazing_fist_barrage",
-    name: "Blazing Fist Barrage",
+    energyCost: 3,    name: "Blazing Fist Barrage",
     bf: 0,
     damagePerHit: 40,
     damageMode: "standard",
-    punches: 6,
+    punches: 7,
     burningBonus: 10,
     contact: false,
 
@@ -278,5 +279,20 @@ const kaiSkills = [
     },
   },
 ];
+
+applyDescriptionParts(kaiSkills, {
+  quick_hook: {
+    flavor: { en: "Kai slips inside the guard and drives a short hook through the opening.", pt: "Kai passa pela guarda e encaixa um gancho curto na abertura." },
+    mechanics: { en: "Deals physical damage equal to 60% of Attack to the chosen enemy.", pt: "Causa dano físico igual a 60% do Ataque ao inimigo escolhido." },
+  },
+  living_ember_stance: {
+    flavor: { en: "Kai holds his ground until the heat in his fists becomes a living flame.", pt: "Kai sustenta a posição até o calor dos punhos se tornar uma chama viva." },
+    mechanics() { return { en: `For ${this.stanceDuration} turns, Kai takes ${this.damageReduction}% less damage. Each contact hit that damages him triggers a ${this.counterAtkDmg}-damage Absolute counter and applies Burning for ${this.burnDuration} turns. The first time he deals damage while the stance is active, Living Ember ignites for ${this.stanceDuration} turns: his attacks gain +${kindledFists.livingEmberBonusDamage} damage and apply Burning.`, pt: `Por ${this.stanceDuration} turnos, Kai recebe ${this.damageReduction}% menos dano. Cada golpe de contato que causa dano nele ativa um contra-ataque de ${this.counterAtkDmg} de Dano Absoluto e aplica Queimando por ${this.burnDuration} turnos. Na primeira vez que causa dano enquanto a postura está ativa, a Brasa Viva desperta por ${this.stanceDuration} turnos: os ataques dele recebem +${kindledFists.livingEmberBonusDamage} de dano e aplicam Queimando.` }; },
+  },
+  blazing_fist_barrage: {
+    flavor: { en: "Seven blazing punches scatter across the enemy line like a storm of sparks.", pt: "Sete punhos em chamas se espalham pela linha inimiga como uma tempestade de fagulhas." },
+    mechanics() { return { en: `Deals ${this.punches} hits of ${this.damagePerHit} physical damage, distributed randomly among enemies. Each hit deals ${this.burningBonus} bonus damage to a Burning target.`, pt: `Causa ${this.punches} acertos de ${this.damagePerHit} de dano físico, distribuídos aleatoriamente entre os inimigos. Cada acerto causa ${this.burningBonus} de dano adicional contra um alvo Queimando.` }; },
+  },
+});
 
 export default kaiSkills;

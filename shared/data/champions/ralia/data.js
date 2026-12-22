@@ -1,6 +1,10 @@
 export default {
+  unreleased: false,
+  domains: ["neutra"],
+  cardType: "champion",
+  faceText: "Defensora que anula acertos críticos e transforma a pressão inimiga em vantagem.",
+
   name: "Rália",
-  releaseDate: "2026-02-04",
   portrait: "/assets/portraits/ralia.webp",
 
   HP: 345,
@@ -10,6 +14,5 @@ export default {
 
   LifeSteal: 10,
 
-  classKey: "brawler",
   species: ["human"],
 };

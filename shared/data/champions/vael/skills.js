@@ -1,5 +1,5 @@
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
-import { getClaimPoints } from "../../../engine/combat/claim.js";
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import totalBlock from "../generic/totalBlock.js";
 
 const vaelSkills = [
@@ -13,7 +13,7 @@ const vaelSkills = [
   // ========================
   {
     key: "instantaneous_slash",
-    name: "Instantaneous Slash",
+    energyCost: 1,    name: "Instantaneous Slash",
     bf: 65,
     contact: true,
     damageMode: "standard",
@@ -47,17 +47,19 @@ const vaelSkills = [
 
   {
     key: "piercing_lunge",
-    name: "Piercing Lunge",
+    energyCost: 2,    name: "Piercing Lunge",
     bfPrimary: 55,
     bfSecondary: 60,
+    baseFactorLabel() { return `${this.bfPrimary}% ATQ + ${this.bfSecondary}% ATQ adjacente`; },
+    baseFactorShortLabel() { return `${this.bfPrimary}% + ${this.bfSecondary}% adj.`; },
     contact: true,
     damageMode: "standard",
     priority: 0,
 
     description() {
       return {
-        en: `Vael lunges through the chosen target with a swift strike, dealing <b>${this.bfPrimary}%</b> damage without critical hits. The enemy to the target's left is struck as well, if one exists, taking <b>${this.bfSecondary}%</b> damage as a guaranteed critical hit.`,
-        pt: `Vael investe através do alvo escolhido com um golpe veloz, causando <b>${this.bfPrimary}%</b> de dano sem chance de crítico. O inimigo à esquerda do alvo também é atingido, se houver um, recebendo <b>${this.bfSecondary}%</b> de dano como um acerto crítico garantido.`,
+        en: `Vael lunges through the chosen target with a swift, non-critical strike. The enemy to the target's left is struck as well, if one exists, as a guaranteed critical hit.`,
+        pt: `Vael investe através do alvo escolhido com um golpe veloz sem chance de crítico. O inimigo à esquerda do alvo também é atingido, se houver um, com um acerto crítico garantido.`,
       };
     },
 
@@ -113,7 +115,7 @@ const vaelSkills = [
 
   {
     key: "verdict_of_the_silent_edge",
-    name: "Verdict of the Silent Edge",
+    energyCost: 3,    name: "Verdict of the Silent Edge",
     bf: 145,
     contact: true,
     damageMode: "standard",
@@ -122,11 +124,12 @@ const vaelSkills = [
     isUltimate: true,
     momentumCost: 55,
     priority: 0,
+    killScoreBonus: 2,
 
     description() {
       return {
-        en: `Vael delivers a devastating strike with his silent blade, dealing massive damage to the chosen target. If this attack kills the target, Vael scores points equal to his current <b>CLAIM</b> value.`,
-        pt: `Vael desfere um golpe devastador com sua lâmina silenciosa, causando dano massivo ao alvo escolhido. Se esse ataque matar o alvo, Vael marca pontos iguais ao seu valor de <b>CLAIM</b> atual.`,
+        en: `Vael delivers a devastating strike with his silent blade, dealing massive damage to the chosen target. If this attack kills the target, Vael scores <b>${this.killScoreBonus}</b> bonus points.`,
+        pt: `Vael desfere um golpe devastador com sua lâmina silenciosa, causando dano massivo ao alvo escolhido. Se esse ataque matar o alvo, Vael marca <b>${this.killScoreBonus}</b> pontos extras.`,
       };
     },
 
@@ -154,24 +157,32 @@ const vaelSkills = [
       );
 
       if (didKill) {
-        const claimPoints =
-          context.preActionClaimPoints ??
-          getClaimPoints(user, context.currentTurn) ??
-          0;
-
-        if (claimPoints > 0) {
-          context.registerScore({
-            amount: claimPoints,
-            scoringSlot: user.team - 1,
-            reason: "verdict_of_the_silent_edge",
-            sourceId: user.id,
-          });
-        }
+        context.registerScore({
+          amount: this.killScoreBonus,
+          scoringSlot: user.team - 1,
+          reason: "verdict_of_the_silent_edge",
+          sourceId: user.id,
+        });
       }
 
       return result;
     },
   },
 ];
+
+applyDescriptionParts(vaelSkills, {
+  instantaneous_slash: {
+    flavor: { en: "Vael crosses the distance in a flash, leaving only the cut behind.", pt: "Vael cruza a distância num lampejo, deixando para trás apenas o corte." },
+    mechanics: { en: "Deals physical damage equal to 65% of Attack to the chosen enemy. The hit can critically strike normally.", pt: "Causa dano físico igual a 65% do Ataque ao inimigo escolhido. O golpe pode causar crítico normalmente." },
+  },
+  piercing_lunge: {
+    flavor: { en: "Vael's blade passes through the chosen foe and catches the enemy beside them.", pt: "A lâmina de Vael atravessa o inimigo escolhido e alcança quem está ao lado." },
+    mechanics() { return { en: `Deals ${this.bfPrimary}% of Attack as physical damage to the chosen enemy; this hit cannot critically strike. The enemy immediately to that target's left takes ${this.bfSecondary}% of Attack as physical damage and is critically hit if present.`, pt: `Causa dano físico igual a ${this.bfPrimary}% do Ataque ao inimigo escolhido; esse acerto não pode ser crítico. O inimigo imediatamente à esquerda do alvo recebe dano físico igual a ${this.bfSecondary}% do Ataque e sofre um crítico garantido, se estiver presente.` }; },
+  },
+  verdict_of_the_silent_edge: {
+    flavor: { en: "Vael's silent blade delivers a verdict that can turn a kill into momentum on the scoreboard.", pt: "A lâmina silenciosa de Vael dá um veredito capaz de transformar uma morte em pontos no placar." },
+    mechanics() { return { en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. If this hit kills the target, score ${this.killScoreBonus} additional points.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Se esse golpe derrotar o alvo, marque ${this.killScoreBonus} pontos adicionais.` }; },
+  },
+});
 
 export default vaelSkills;

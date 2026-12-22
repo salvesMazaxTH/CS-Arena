@@ -1,6 +1,10 @@
 export default {
+  unreleased: false,
+  domains: ["montanha"],
+  cardType: "champion",
+  faceText: "Tanque que transforma golpes recebidos em Inércia para fortalecer seus ataques.",
+
   name: "Tharox",
-  releaseDate: "2026-02-04",
   portrait: "/assets/portraits/tharox.webp",
   HP: 380,
   Attack: 135,
@@ -8,6 +12,6 @@ export default {
   Speed: 20,
 
   elementalAffinities: ["earth"],
-  classKey: "tank",
+
   species: ["titan"],
 };

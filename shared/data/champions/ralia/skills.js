@@ -17,6 +17,7 @@ const raliaSkills = [
   {
     key: "iron_oath",
     name: "Iron Oath",
+    energyCost: 1,
     bf: 60,
     damageMode: "standard",
     selfDamage: 10,
@@ -125,6 +126,7 @@ const raliaSkills = [
   {
     key: "verdict_of_the_field",
     name: "Verdict of the Field",
+    energyCost: 2,
     bf: 90,
     damageMode: "standard",
     hitVfx: "slash",
@@ -202,6 +204,7 @@ const raliaSkills = [
   {
     key: "decree_of_the_bastion",
     name: "Decree of the Bastion",
+    energyCost: 3,
     bf: 65,
     damageMode: "piercing",
     hitVfx: "multislash",
@@ -212,6 +215,7 @@ const raliaSkills = [
     bleedStacks: 2,
 
     contact: false,
+    simultaneousVfx: true,
     isUltimate: true,
     momentumCost: 50,
 
