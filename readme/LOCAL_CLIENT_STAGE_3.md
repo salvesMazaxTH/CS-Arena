@@ -1,0 +1,9 @@
+# Etapa 3 — servidor de partidas independente
+
+- O cliente compilado (incluindo a versão Windows) continua abrindo e jogando contra IA sem HTTP, conta ou servidor. O modo online só conecta quando o jogador escolhe procurar partida.
+- O servidor dedicado serve apenas /health e o protocolo Socket.IO em /socket.io; não entrega assets, páginas, ou o motor local. Uma instância autoritativa do mesmo MatchHost é criada por dupla, com fila, cancelamento, validação de deck, isolamento de eventos, mãos privadas, reconexão e descarte de salas terminadas.
+- Para um teste local: execute **npm run match-server:lan** na raiz. Porta padrão 3521. Aceita convidados somente em rede privada durante desenvolvimento. **npm run card-client** serve os assets na 3519 para dispositivos da mesma rede. O desktop local busca o servidor na porta 3521; o navegador servido por IP usa o IP correspondente. A sessão de convidado é criada pelo servidor e permite retorno ao jogo sem revelar a mão inimiga.
+- Em hospedagem real execute **npm run match-server** com PORT, SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (somente servidor), e configure CSA_CLIENT_ORIGINS com a lista de origens dos clientes. Sem autenticação válida, o servidor rejeita conexões. Nunca publique chaves privadas no cliente.
+- No build do cliente, CSA_ONLINE_SERVER_URL define a origem HTTP(S) do servidor. Para login no navegador, CSA_PUBLIC_SUPABASE_URL e CSA_PUBLIC_SUPABASE_ANON_KEY são os dados públicos do Supabase. O fluxo OAuth em app nativo e a publicação efetiva em um host externo serão tratados separadamente; não existe host de produção configurado neste checkout.
+- Testes: npm run test:online-match (quatro sockets reais), npm run test:online-client (interfaces web reais), npm run test:local-client (partida offline sem tráfego de rede).
+- O layout de cartas usa as 15 miniaturas nos decks. O jogador local fica embaixo (independentemente da equipe), com ações abaixo do seu campo.

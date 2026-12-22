@@ -35,7 +35,11 @@
     "predev": "npm run vendor:client",
     "jogar": "npm run build:client && electron desktop/main.cjs",
     "build:desktop": "node scripts/buildDesktop.js",
-    "test:desktop": "node scripts/desktopSmoke.js"
+    "test:desktop": "node scripts/desktopSmoke.js",
+    "match-server": "node src/onlineServer.js",
+    "test:online-match": "node scripts/onlineMatchSmoke.js",
+    "match-server:lan": "node scripts/startOnlineLan.js",
+    "test:online-client": "node scripts/onlineClientBrowserSmoke.js"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -43,6 +47,7 @@
     "livereload": "^0.10.3",
     "nodemon": "^3.1.14",
     "playwright": "^1.62.1",
+    "socket.io-client": "4.8.3",
     "typescript": "^6.0.3"
   }
 }

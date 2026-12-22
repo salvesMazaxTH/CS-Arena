@@ -28,6 +28,7 @@ await build({
   config:{
     appId:"com.csa.rpg.cartas.desktop",productName:"CSA RPG com Cartas",
     electronVersion:electron,asar:true,npmRebuild:false,
+    compression:process.env.CSA_DESKTOP_FAST_PACK==="1"?"store":"normal",
     directories:{output:out},
     files:["package.json","main.cjs","icon.ico","client/**/*"],
     win:{icon:path.join(stage,"icon.ico"),artifactName:"Jogar.exe",target:["portable"]},
@@ -35,6 +36,12 @@ await build({
   }
 });
 const exe=path.join(out,"Jogar.exe");
-await fs.copyFile(exe,path.join(root,"Jogar.exe"));
+const target=path.join(root,process.env.CSA_DESKTOP_ARTIFACT==="preview"?"Jogar-atualizado.exe":"Jogar.exe");
+try {await fs.copyFile(exe,target);}catch(error){
+ if(!["EBUSY","EPERM","EACCES"].includes(error.code))throw error;
+ const alternate=path.join(root,"Jogar-atualizado.exe");
+ if(target===alternate)throw error;
+ await fs.copyFile(exe,alternate);console.log("Jogar.exe em uso, nova versão salva em "+alternate);
+}
 const bytes=(await fs.stat(exe)).size;
 console.log("Portable Jogar.exe ready:",path.join(root,"Jogar.exe"),bytes,"bytes");

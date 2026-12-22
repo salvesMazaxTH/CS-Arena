@@ -26,7 +26,7 @@ import { championDB } from "/shared/data/championDB.js";
 import { makeCardArenaCatalog } from "/shared/data/cardArenaCatalog.js";
 import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics } from "/shared/engine/match/CardBattleState.js";
 import { CardArenaStore, deckSummary, openCardDeckEditor, renderCardRail, cardMarkup, openCardInspection } from "./ui/cardArenaUI.js";
-import {cardArena,localSolo,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
+import {cardArena,localSolo,dedicatedOnline,onlineEndpoint,guestSession,saveGuestSession,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
 import {createLocalMatchTransport} from "./local/localMatchTransport.js";
 const cardCatalog=cardArena?makeCardArenaCatalog():{};
 if(cardArena){Object.assign(championDB,cardCatalog);document.documentElement.classList.add("card-arena-mode");}
@@ -88,9 +88,9 @@ async function createNetworkTransport(){
       document.head.append(script);
     });
   }
-  return window.io({
+  return window.io(dedicatedOnline?onlineEndpoint:undefined,{
     autoConnect:false,
-    auth:deliver=>deliver({token:accessToken}),
+    auth:deliver=>deliver({token:accessToken,guestSession:guestSession()}),
     reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1000,
   });
 }
@@ -383,7 +383,7 @@ socket.on("editModeUpdate", (serverEditMode = {}) => {
   mirrorEditMode(editMode);
   // Auto-login in edit mode: if server enabled autoLogin, fill username and join.
   // A signed-in account joins through enterWithAccount instead, after its teams load.
-  if ((localSolo || window.CSA_CONFIG?.localPlay || (editMode.enabled && editMode.autoLogin)) && !currentUserId) {
+  if ((localSolo || (!dedicatedOnline && window.CSA_CONFIG?.localPlay) || (editMode.enabled && editMode.autoLogin)) && !currentUserId) {
     // 🔥 request slot automatically
     socket.emit("requestPlayerSlot");
   }
@@ -492,12 +492,23 @@ displayNameInput.addEventListener("keydown", (event) => {
 });
 
 socket.on("connect", () => {
-  if (currentUserId && !slotRequested) enterWithAccount();
+  if (!dedicatedOnline && currentUserId && !slotRequested) enterWithAccount();
+});
+
+socket.on("matchmakingReady",({username:displayName,guestSession:sessionId}={})=>{
+  if(!dedicatedOnline||localSolo)return;
+  saveGuestSession(sessionId);
+  username=displayName;matchmaking=false;
+  hideOverlay(loginScreen);openHub();
+  if(takeOnlineReadyFlag())queueMicrotask(()=>hubFindMatchBtn.click());
 });
 
 socket.on("connect_error", (error) => {
   if(localSolo){loginMessage.textContent="Não foi possível iniciar a partida local: "+error.message;return;}
-  if (error.message !== "unauthorized") return;
+  if (error.message !== "unauthorized") {
+    if(dedicatedOnline){loginMessage.textContent="Servidor de partidas indisponível. Volte ao modo local para jogar com a IA.";if(!document.getElementById("returnOffline")){const b=document.createElement("button");b.id="returnOffline";b.textContent="Jogar offline";b.onclick=()=>goToMatchMode(false);loginMessage.parentElement.append(b);}}
+    return;
+  }
   loginMessage.textContent = currentUserId
     ? "Your session is no longer valid. Sign in again."
     : "Sign in to play.";
@@ -523,8 +534,8 @@ socket.on("playerAssigned", (data) => {
   renderPlayerEmblemStrip();
 
   hideOverlay(loginScreen);
-  openHub();
-  if(cardArena&&!localSolo&&takeOnlineReadyFlag())queueMicrotask(()=>hubFindMatchBtn.click());
+  if(!dedicatedOnline||localSolo)openHub();
+  if(cardArena&&!localSolo&&!dedicatedOnline&&takeOnlineReadyFlag())queueMicrotask(()=>hubFindMatchBtn.click());
 
   // Mirror the arena so the local player always appears on top in blue
   const arena = document.querySelector(".arena");
@@ -582,6 +593,7 @@ socket.on("allPlayersConnected", () => {
 });
 
 socket.on("forceLogout", (message) => {
+  if(dedicatedOnline){alert(message);goToMatchMode(false);return;}
   alert(message);
 
   // Back to the login screen
@@ -774,8 +786,8 @@ function updateHubActionState() {
   const busy = matchmaking || botMatchStarting;
 
   hubFindMatchBtn.hidden = picksAiTeam || matchmaking;
-  hubFindMatchBtn.disabled = busy || !ownTeamPlayable || (cardArena && window.CSA_CONFIG?.standalone === true);
-  if(cardArena&&window.CSA_CONFIG?.standalone)hubFindMatchBtn.title="Servidor online será configurado na etapa 3.";
+  hubFindMatchBtn.disabled = busy || !ownTeamPlayable || (cardArena && window.CSA_CONFIG?.standalone === true && !dedicatedOnline);
+  if(cardArena&&window.CSA_CONFIG?.standalone&&!dedicatedOnline)hubFindMatchBtn.title="Servidor online não configurado.";
   else hubFindMatchBtn.removeAttribute("title");
   hubCancelBtn.hidden = picksAiTeam || !matchmaking;
   // The AI takes the arena's free slot, so it needs you to be alone in it.
@@ -828,6 +840,7 @@ function takeSelectedHubTeam() {
 hubFindMatchBtn.addEventListener("click", () => {
   const team = takeSelectedHubTeam();
   if (!team) return;
+  if(cardArena&&localSolo&&dedicatedOnline){teamStore.setSelectedId(team.id);goToMatchMode(true,{ready:true});return;}
 
   matchmaking = true;
   hubStatus.textContent = "Searching for a match…";

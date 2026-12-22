@@ -15,6 +15,17 @@ else app.setPath("userData",path.join(app.getPath("appData"),appName));
 protocol.registerSchemesAsPrivileged([{scheme:"csa",privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}]);
 let window;
 let externalRequests=[];
+function configuredNetworkOrigins(){
+ const config=fs.readFileSync(path.join(clientDir,"config.js"),"utf8");
+ const allowed=new Set();
+ const payload=config.match(/Object\.freeze\((\{.*\})\);/);
+ if(payload){const data=JSON.parse(payload[1]);
+   for(const value of [data.onlineServerUrl,data.supabaseUrl,data.onlineServerPort?"http://127.0.0.1:"+data.onlineServerPort:""]){
+      if(value){const url=new URL(value);allowed.add(url.origin);allowed.add(url.origin.replace(/^http/,"ws"));}
+   }
+ }
+ return allowed;
+}
 function writeSmoke(result){
  if(smoke){fs.writeFileSync(smokeFile,JSON.stringify(result,null,2),"utf8");app.exit(result.ok?0:1);}
 }
@@ -22,8 +33,10 @@ app.whenReady().then(async()=>{
  if(!fs.existsSync(path.join(clientDir,"index.html")))throw Error("Cliente local não foi compilado.");
  // Native Electron file delivery; no HTTP/game server or Chrome installation.
  protocol.registerSource("csa",{routes:[{match:{host:"game"},source:{type:"directory",root:clientDir,index:"index.html"}}]});
- session.defaultSession.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*"]},(details,callback)=>{
-   externalRequests.push(details.url);callback({cancel:true});
+ const permitted=configuredNetworkOrigins();
+ session.defaultSession.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*","ws://*/*","wss://*/*"]},(details,callback)=>{
+   externalRequests.push(details.url);
+   callback({cancel:smoke||!permitted.has(new URL(details.url).origin)});
  });
  Menu.setApplicationMenu(null);
  window=new BrowserWindow({

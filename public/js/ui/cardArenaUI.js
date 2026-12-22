@@ -60,7 +60,7 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
 }
 export function deckSummary(team){
  const other=team.champions.filter(id=>cardKind(championDB[id])!=="champion").length;
- return '<div class="card-deck-title">'+escapeHtml(team.name)+'</div><div class="card-deck-meta">'+team.champions.length+'/15 cartas · '+other+' Apoiadores/Táticas</div><div class="card-deck-leader">'+(team.leaderId?"&#9819; L\u00edder: "+escapeHtml(championDB[team.leaderId]?.name||team.leaderId):"Escolha um L\u00edder")+'</div><div class="card-deck-strip">'+team.champions.slice(0,8).map(id=>'<img src="'+escapeHtml(cardArt(id))+'" alt="">').join("")+'</div>';
+ return '<div class="card-deck-title">'+escapeHtml(team.name)+'</div><div class="card-deck-meta">'+team.champions.length+'/15 cartas · '+other+' Apoiadores/Táticas</div><div class="card-deck-leader">'+(team.leaderId?"&#9819; L\u00edder: "+escapeHtml(championDB[team.leaderId]?.name||team.leaderId):"Escolha um L\u00edder")+'</div><div class="card-deck-strip">'+team.champions.map(id=>'<img class="'+(id===team.leaderId?"deck-mini-leader":"")+'" src="'+escapeHtml(cardArt(id))+'" alt="'+escapeHtml(championDB[id]?.name||id)+'" title="'+escapeHtml(championDB[id]?.name||id)+'">').join("")+'</div>';
 }
 export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
  const saved=store.getById(selectedId),selected=new Set(saved?.champions||[]);

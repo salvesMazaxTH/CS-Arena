@@ -19,8 +19,9 @@
 .card-empty{font-size:11px;color:var(--text-lo)}
 .card-deck-title{font-weight:800;font-size:20px;color:#f0d5a0}
 .card-deck-meta{font-size:12px;color:#c4b59d;margin:6px 0}
-.card-deck-strip{display:flex;overflow:hidden}
-.card-deck-strip img{width:12.5%;aspect-ratio:2/3;object-fit:cover;border:1px solid #715b41;border-radius:5px}
+.card-deck-strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;overflow:visible}
+.card-deck-strip img{display:block;width:100%;min-width:0;aspect-ratio:2/3;object-fit:cover;border:1px solid #715b41;border-radius:5px;box-sizing:border-box}
+.card-deck-strip img.deck-mini-leader{border-color:#f7c777;box-shadow:0 0 5px #e2ac6288}
 .card-deck-editor{background:#171721;color:#f6ead0;border:1px solid #b28e53;border-radius:16px;width:min(95vw,900px);max-height:92vh;overflow:auto;padding:18px;box-shadow:0 18px 70px #000a}
 .card-deck-editor::backdrop{background:#000b}
 .card-editor-top,.card-editor-footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -98,3 +99,20 @@
 .card-inspect-dialog,.card-deck-editor{position:fixed;inset:0;margin:auto;box-sizing:border-box}
 .card-inspect-preview .cardface-rule-label{display:none}
 .card-inspect-footer{padding-bottom:6px;box-shadow:0 -7px 10px #15151d}
+
+/* Card-game perspective: the local side is always below the opponent.
+   Team identity and ally/enemy colours remain unchanged. */
+.card-arena-mode .arena{grid-template-rows:minmax(0,1fr) 24px minmax(0,1.28fr) 68px}
+.card-arena-mode .arena-controls{grid-row:4;align-self:center}
+.card-arena-mode .arena-controls::before{display:none}
+.card-arena-mode .arena::before{content:"";grid-row:2;grid-column:1/-1;align-self:center;height:1px;background:linear-gradient(90deg,transparent,var(--brass-500) 20%,var(--brass-300) 50%,var(--brass-500) 80%,transparent);opacity:.55;pointer-events:none}
+.card-arena-mode .arena>.team-1,.card-arena-mode .arena>.player-plate[data-team="1"]{grid-row:3}
+.card-arena-mode .arena>.team-2,.card-arena-mode .arena>.player-plate[data-team="2"]{grid-row:1}
+.card-arena-mode .arena.arena--mirrored>.team-1,.card-arena-mode .arena.arena--mirrored>.player-plate[data-team="1"]{grid-row:1}
+.card-arena-mode .arena.arena--mirrored>.team-2,.card-arena-mode .arena.arena--mirrored>.player-plate[data-team="2"]{grid-row:3}
+.card-arena-mode #playerLineupBanner{grid-row:3}
+.card-arena-mode #opponentLineupBanner{grid-row:1}
+.card-arena-mode .arena>.team-1,.card-arena-mode .arena.arena--mirrored>.team-2{justify-content:flex-start}
+.card-arena-mode .arena>.team-2,.card-arena-mode .arena.arena--mirrored>.team-1{justify-content:flex-end}
+.card-arena-mode .arena>.team-1::before,.card-arena-mode .arena.arena--mirrored>.team-2::before{background:linear-gradient(0deg,rgba(76,176,255,.07),transparent 75%)}
+.card-arena-mode .arena>.team-2::before,.card-arena-mode .arena.arena--mirrored>.team-1::before{background:linear-gradient(180deg,rgba(255,79,98,.07),transparent 75%)}

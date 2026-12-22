@@ -27,6 +27,7 @@ try {
  await page.goto(url);
  await page.locator(".hub-team-card").first().waitFor({timeout:20000});
  assert(workers.some(w=>w.includes("localMatchWorker.js")));
+ assert.equal(await page.locator(".hub-team-card").first().locator(".card-deck-strip img").count(),15);
  // All UI fonts and Three.js (including the bloom addon graph) must be served locally.
  const localLibraries=await page.evaluate(async()=>{
    await document.fonts.load('600 16px "Chakra Petch"');

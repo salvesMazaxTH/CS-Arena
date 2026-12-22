@@ -6,7 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import {fileURLToPath} from "node:url";
 const root=fileURLToPath(new URL("../",import.meta.url));
-const exe=path.join(root,"Jogar.exe");
+const exe=path.join(root,process.env.CSA_DESKTOP_ARTIFACT==="preview"?"Jogar-atualizado.exe":"Jogar.exe");
 await fs.access(exe);
 const scratch=await fs.mkdtemp(path.join(os.tmpdir(),"csa-desktop-test-"));
 const report=path.join(scratch,"report.json");

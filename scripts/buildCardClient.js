@@ -39,7 +39,11 @@ export async function buildCardClient(){
  await fs.cp(shared,path.join(clientBuildDir,"shared"),{recursive:true,filter:source=>source!==nodeOnly});
  // The packaged client never needs the Express /config.js endpoint, nor any
  // key/token. A remote multiplayer endpoint will be configured in Stage 3.
- await fs.writeFile(path.join(clientBuildDir,"config.js"),"window.CSA_CONFIG=Object.freeze({cardArena:true,localPlay:true,standalone:true});\n","utf8");
+ const onlineServerUrl=process.env.CSA_ONLINE_SERVER_URL||"";
+ if(onlineServerUrl){const url=new URL(onlineServerUrl);if(!["http:","https:"].includes(url.protocol)||url.pathname!=="/"||url.search||url.hash||url.username||url.password)throw Error("Use uma origem HTTP(S) válida para CSA_ONLINE_SERVER_URL");}
+ const supabaseUrl=process.env.CSA_PUBLIC_SUPABASE_URL||"",supabaseAnonKey=process.env.CSA_PUBLIC_SUPABASE_ANON_KEY||"";
+ const config={cardArena:true,localPlay:!supabaseUrl||!supabaseAnonKey,standalone:true,onlineServerUrl,onlineServerPort:onlineServerUrl?null:3521,supabaseUrl,supabaseAnonKey};
+ await fs.writeFile(path.join(clientBuildDir,"config.js"),"window.CSA_CONFIG=Object.freeze("+JSON.stringify(config)+");\n","utf8");
  const files=(await list(clientBuildDir)).sort();
  const entries=[];
  let totalBytes=0;
