@@ -808,7 +808,7 @@ class CombatState {
    * End-of-turn star awards: the once-per-match threshold star for whoever
    * first reached STAR_SCORE_THRESHOLD (both slots when they reached it in the
    * same turn), then the checkpoint star for the points leader
-   * (both slots on a tie). Returns which slots earned which star.
+   * (no star on a tie). Returns which slots earned which star.
    * everyTurnIsCheckpoint treats every turn as a checkpoint (test setting).
    */
   awardTurnEndStars({ everyTurnIsCheckpoint = false } = {}) {
@@ -829,15 +829,15 @@ class CombatState {
     if (isStarCheckpointTurn(this.currentTurn, { everyTurn: everyTurnIsCheckpoint })) {
       const score1 = this.playerScores[0] || 0;
       const score2 = this.playerScores[1] || 0;
-      if (score1 >= score2) checkpointSlots.push(0);
-      if (score2 >= score1) checkpointSlots.push(1);
+      if (score1 > score2) checkpointSlots.push(0);
+      else if (score2 > score1) checkpointSlots.push(1);
       for (const slot of checkpointSlots) this.playerStars[slot] += 1;
     }
 
     return { thresholdSlots, checkpointSlots };
   }
 
-  /** Whether the current turn ends on a star checkpoint, and which turn is the next one (null once none is left). */
+  /** Whether the current turn ends on a star checkpoint, and which turn is the next one (every turn from 14 onward). */
   getStarCheckpoint({ everyTurnIsCheckpoint = false } = {}) {
     const options = { everyTurn: everyTurnIsCheckpoint };
     return {

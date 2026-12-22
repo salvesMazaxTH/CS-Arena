@@ -233,6 +233,18 @@ const voltexzSkills = [
       results.push(...damageResults);
 
       results.push(...applyOverchargeRecoil({ user, baseDamage, context }));
+      // Energy thresholds are not a payment; this ultimate alone burns up to
+      // two attached Energy after its own damage and recoil have resolved.
+      user.runtime ??= {};
+      const energy=Math.max(0,Number(user.runtime.cardEnergy)||0);
+      const discarded=Math.min(2,energy);
+      if(discarded>0){
+        user.runtime.cardEnergy=energy-discarded;
+        results.push({log:{
+          en: `${formatChampionName(user)} discards ${discarded} Energy after resolving <b>Cataclysmic Discharge</b>.`,
+          pt: `${formatChampionName(user)} descarta ${discarded} de Energia após resolver <b>Cataclysmic Discharge</b>.`
+        }});
+      }
 
       return results;
     },

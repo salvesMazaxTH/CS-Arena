@@ -856,13 +856,13 @@ function emitStarCheckpointAlert(resolver) {
   const { player1, player2, stars } = match.getScorePayload();
   const starsBySlot = [stars.player1, stars.player2];
   const lead = Math.abs(player1 - player2);
-  const earners = player1 === player2 ? [0, 1] : [player1 > player2 ? 0 : 1];
+  const earners = player1 === player2 ? [] : [player1 > player2 ? 0 : 1];
 
   const standing =
-    earners.length === 2
+    earners.length === 0
       ? {
-          en: `If the turn ended now, <b>both</b> would earn the star (tied at <b>${player1}</b>).`,
-          pt: `Se o turno acabasse agora, <b>ambos</b> ganhariam a estrela (empate em <b>${player1}</b>).`,
+          en: `If the turn ended now, <b>neither</b> would earn a star (tied at <b>${player1}</b>).`,
+          pt: `Se o turno acabasse agora, <b>ninguém</b> ganharia estrela (empate em <b>${player1}</b>).`,
         }
       : {
           en: `If the turn ended now, <b>${nameOf(earners[0])}</b> would earn the star (ahead by <b>${lead}</b>).`,
@@ -880,8 +880,8 @@ function emitStarCheckpointAlert(resolver) {
   const context = resolver.createBaseContext({ sourceId: null });
   context.registerDialog({
     message: {
-      en: `<b>Star checkpoint!</b> Whoever leads on points at the end of this turn earns a <b>star</b>.`,
-      pt: `<b>Checkpoint de estrela!</b> Quem liderar nos pontos ao fim deste turno ganha uma <b>estrela</b>.`,
+      en: `<b>Star checkpoint!</b> The sole points leader at the end of this turn earns a <b>star</b>. A tie awards none.`,
+      pt: `<b>Checkpoint de estrela!</b> Quem liderar sozinho nos pontos ao fim deste turno ganha uma <b>estrela</b>. Empate não dá estrela.`,
     },
     sourceId: null,
     targetId: null,

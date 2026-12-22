@@ -108,13 +108,12 @@ export function createScoreboard() {
   const totalStars = (score) =>
     (Number(score?.stars?.player1) || 0) + (Number(score?.stars?.player2) || 0);
 
-  /** On a checkpoint turn, pulses the star slot the points leader (both teams
-   *  on a tie) would fill if the turn ended now. */
+  /** Pulses the sole points leader’s next star; neither side pulses on a tie. */
   function markStakes() {
     const scores = [Number(lastScore?.player1) || 0, Number(lastScore?.player2) || 0];
     [1, 2].forEach((team, index) => {
       const container = document.getElementById(`player${team}-stars`);
-      const leads = checkpointActive && scores[index] >= scores[1 - index];
+      const leads = checkpointActive && scores[index] > scores[1 - index];
       const earned = Number(lastScore?.stars?.[`player${team}`]) || 0;
       Array.from(container.children).forEach((star, slot) => {
         star.classList.toggle("at-stake", leads && slot === earned);

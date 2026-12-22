@@ -56,6 +56,7 @@ try {
  await page.locator("#hubAiStartBtn").click();
  await page.locator('#firstChoiceChips [data-champion-key="voltexz"]').waitFor({timeout:20000});
  await page.locator('#firstChoiceChips [data-champion-key="voltexz"]').click();
+ assert((await page.locator(".card-inspect-dialog").innerText()).includes("Entra em campo com 1 de Energia."));
  await page.locator(".card-inspect-dialog [data-play]").click();
  await page.locator(".card-prepare").first().waitFor({timeout:20000});
  await page.locator(".card-prepare").first().click();

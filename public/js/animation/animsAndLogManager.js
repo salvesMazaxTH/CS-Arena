@@ -1922,9 +1922,7 @@ export function createCombatAnimationManager(deps) {
 
     const isPt = getLocale() === "pt";
     const turnLabel =
-      turn === 20
-        ? isPt ? "ÚLTIMO TURNO" : "LAST TURN"
-        : `${isPt ? "TURNO" : "TURN"} ${turn}`;
+      `${isPt ? "TURNO" : "TURN"} ${turn}`;
 
     const bannerTag = checkpointBannerTag(turn);
     overlay.classList.toggle("is-checkpoint", bannerTag?.variant === "is-checkpoint");
@@ -1984,9 +1982,7 @@ export function createCombatAnimationManager(deps) {
     const turnText = turnDisplay.querySelector("p");
     if (turnText) {
       turnText.textContent =
-        turn === 20
-          ? isPt ? "Último Turno" : "Last Turn"
-          : `${isPt ? "Turno" : "Turn"} ${turn}`;
+        `${isPt ? "Turno" : "Turn"} ${turn}`;
     }
 
     const { active, nextTurn } = starCheckpoint;
