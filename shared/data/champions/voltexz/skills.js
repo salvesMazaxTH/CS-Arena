@@ -137,6 +137,7 @@ const voltexzSkills = [
 
     bf: 20,
     paralyzeDuration: 2,
+    conductorEnergyGain: 1,
 
     contact: false,
     damageMode: "standard",
@@ -154,6 +155,9 @@ const voltexzSkills = [
 
     resolve({ user, targets, context = {} }) {
       const [enemy] = targets;
+      // Snapshot before the hit: a mark created by this same attack cannot
+      // qualify, and a consumed mark is no longer present after resolution.
+      const wasConductor = enemy.hasStatusEffect("conductor");
 
       const baseDamage = (user.Attack * this.bf) / 100;
       const results = [];
@@ -179,6 +183,16 @@ const voltexzSkills = [
       // Its log is handled by the status effect system.
       if (effectConnected(mainDamage, "paralyzed")) {
         enemy.applyStatusEffect("paralyzed", this.paralyzeDuration, context);
+      }
+
+      if (wasConductor && mainDamage?.landed && user.alive && user.runtime?.cardBattle) {
+        user.runtime.cardEnergy = Math.max(0, Number(user.runtime.cardEnergy) || 0) + this.conductorEnergyGain;
+        const message = {
+          en: formatChampionName(user) + " absorbs the charge: +1 Energy!",
+          pt: formatChampionName(user) + " absorve a carga: +1 Energia!",
+        };
+        context.registerDialog({ message, sourceId: user.id, targetId: user.id, timing: "post", duration: 1000 });
+        results.push({ log: message });
       }
 
       results.push(...applyOverchargeRecoil({ user, baseDamage, context }));
@@ -258,7 +272,7 @@ applyDescriptionParts(voltexzSkills, {
   },
   static_shock: {
     flavor: { en: "A crackling pulse locks the chosen foe in place.", pt: "Uma descarga crepitante paralisa o inimigo escolhido." },
-    mechanics() { return { en: `Deals magical Lightning damage equal to ${this.bf}% of Attack. If the hit connects, applies Paralyzed for ${this.paralyzeDuration} turns.`, pt: `Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos.` }; },
+    mechanics() { return { en: `Deals magical Lightning damage equal to ${this.bf}% of Attack. If the hit connects, applies Paralyzed for ${this.paralyzeDuration} turns. If the enemy was already a Conductor, Voltexz gains ${this.conductorEnergyGain} additional Energy for free.`, pt: `Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos. Se o inimigo já era Condutor, Voltexz ganha ${this.conductorEnergyGain} de Energia adicional gratuitamente.` }; },
   },
   cataclysmic_discharge: {
     flavor: { en: "Voltexz releases the storm she has been holding back in one catastrophic strike.", pt: "Voltexz solta, num único golpe catastrófico, a tempestade que vinha contendo." },

@@ -2,7 +2,7 @@ export default {
   unreleased: false,
   domains: ["tormenta"],
   cardType: "champion",
-  faceText: "Maga de Relâmpago que marca Condutores para causar mais dano, mas sofre recuo ao usar habilidades.",
+  faceText: "Maga de Relâmpago que acumula Energia e causa dano explosivo ao consumir Condutores, sofrendo recuo.",
 
 
   name: "Voltexz",

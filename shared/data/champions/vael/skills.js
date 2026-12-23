@@ -125,11 +125,37 @@ const vaelSkills = [
     momentumCost: 55,
     priority: 0,
     killScoreBonus: 2,
+    criticalLoss: 25,
+
+    loseCritical(user, context) {
+      const change = user.modifyStat({
+        statName: "Critical",
+        amount: -Math.min(this.criticalLoss, Math.max(0, user.Critical)),
+        isPermanent: true,
+        context,
+        statModifierSrc: user,
+      });
+      const loss = -(change?.appliedAmount ?? 0);
+      if (loss > 0) context?.registerDialog?.({
+        message: {
+          en: `Vael permanently loses ${loss} percentage points of Critical.`,
+          pt: `Vael perde permanentemente ${loss} pontos percentuais de Crítico.`,
+        },
+        sourceId: user.id,
+        targetId: user.id,
+        timing: "post",
+        endOfAction: true,
+      });
+    },
+
+    onBlindMiss({ user, context }) {
+      this.loseCritical(user, context);
+    },
 
     description() {
       return {
-        en: `Vael delivers a devastating strike with his silent blade, dealing massive damage to the chosen target. If this attack kills the target, Vael scores <b>${this.killScoreBonus}</b> bonus points.`,
-        pt: `Vael desfere um golpe devastador com sua lâmina silenciosa, causando dano massivo ao alvo escolhido. Se esse ataque matar o alvo, Vael marca <b>${this.killScoreBonus}</b> pontos extras.`,
+        en: `Vael delivers a devastating strike with his silent blade, dealing massive damage to the chosen target. If this attack kills the target, Vael scores <b>${this.killScoreBonus}</b> bonus points. After resolving, Vael permanently loses ${this.criticalLoss} percentage points of Critical (minimum 0%), even if the hit misses.`,
+        pt: `Vael desfere um golpe devastador com sua lâmina silenciosa, causando dano massivo ao alvo escolhido. Se esse ataque matar o alvo, Vael marca <b>${this.killScoreBonus}</b> pontos extras. Após resolver, Vael perde permanentemente ${this.criticalLoss} pontos percentuais de Crítico (mínimo de 0%), mesmo se o golpe errar.`,
       };
     },
 
@@ -165,6 +191,10 @@ const vaelSkills = [
         });
       }
 
+      // Resolve all damage and on-critical-hit hooks first, then pay the
+      // permanent loss (only the Critical currently available can be lost).
+      this.loseCritical(user, context);
+
       return result;
     },
   },
@@ -181,7 +211,7 @@ applyDescriptionParts(vaelSkills, {
   },
   verdict_of_the_silent_edge: {
     flavor: { en: "Vael's silent blade delivers a verdict that can turn a kill into momentum on the scoreboard.", pt: "A lâmina silenciosa de Vael dá um veredito capaz de transformar uma morte em pontos no placar." },
-    mechanics() { return { en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. If this hit kills the target, score ${this.killScoreBonus} additional points.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Se esse golpe derrotar o alvo, marque ${this.killScoreBonus} pontos adicionais.` }; },
+    mechanics() { return { en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. If this hit kills the target, score ${this.killScoreBonus} additional points. After resolving, Vael permanently loses ${this.criticalLoss} percentage points of Critical (minimum 0%), even if the hit misses.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Se esse golpe derrotar o alvo, marque ${this.killScoreBonus} pontos adicionais. Após resolver, Vael perde permanentemente ${this.criticalLoss} pontos percentuais de Crítico (mínimo de 0%), mesmo se o golpe errar.` }; },
   },
 });
 

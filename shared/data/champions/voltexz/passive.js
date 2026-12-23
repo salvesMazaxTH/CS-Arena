@@ -1,6 +1,10 @@
 import { formatChampionName } from "../../../ui/formatters.js";
 import { withDescriptionParts } from "../../../ui/descriptionText.js";
 
+// DamageEvent runs both phases synchronously on the same context. Remember
+// the mark consumed by this hit so its after-hook cannot immediately reapply it.
+const consumedConductor = new WeakMap();
+
 const voltexzPassive = {
   key: "unstable_overcharge",
   name: "Unstable Overcharge",
@@ -44,13 +48,13 @@ const voltexzPassive = {
   },
 
   // Conductor only — the recoil lives in skills.js so a missed shot still pays it.
-  onAfterDmgDealing({ defender, skill, context }) {
+  onAfterDmgDealing({ attacker, defender, skill, context }) {
     if ((context.damageDepth ?? 0) > 0) return;
 
-    if (defender.hasStatusEffect?.("conductor")) {
-      defender.removeStatusEffect("conductor");
-      return;
-    }
+    const consumed = consumedConductor.get(context);
+    consumedConductor.delete(context);
+    if (consumed?.attacker === attacker && consumed?.defender === defender) return;
+    if (!defender.alive) return;
 
     defender.applyStatusEffect("conductor", this.conductorDuration, context, {
       sourceSkill: skill,
@@ -58,8 +62,10 @@ const voltexzPassive = {
   },
 
   onBeforeDmgDealing({ attacker, defender, damage, context }) {
+    consumedConductor.delete(context);
     if (!defender.hasStatusEffect?.("conductor")) return;
 
+    consumedConductor.set(context, { attacker, defender });
     const bonusDamage = (damage * this.conductorBonusPercent) / 100;
 
     defender.removeStatusEffect("conductor");
