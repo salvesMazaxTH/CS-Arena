@@ -75,6 +75,46 @@ try {
  await page.locator("#skip-slot-btn").click();
  // Advancing the last slot automatically confirms the turn in card mode.
  await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=20,{},{timeout:55000});
+ // Verify the hand stays in its rail without a frame and has physical overlap.
+ const hand=page.locator("#playerLineupBanner .card-arena-hand");
+ const styling=await hand.evaluate(el=>{
+   const cards=[...el.querySelectorAll(".arena-cardface")];
+   return {frame:getComputedStyle(el.parentElement).borderTopWidth,angles:cards.map(c=>getComputedStyle(c).transform),overlap:cards.slice(1).map(c=>getComputedStyle(c).marginInlineStart)};
+ });
+ assert.equal(styling.frame,"0px");assert(styling.overlap.every(x=>Number.parseFloat(x)<0));
+ // Save enough team Momentum for a paid summon and an Energy attachment.
+ await page.locator("#skip-slot-btn").click();
+ await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=35,{},{timeout:55000});
+ const oldIds=await page.locator(".arena .team-1 .champion").evaluateAll(els=>els.map(x=>x.dataset.championId));
+ const candidates=page.locator("#playerLineupChips button[data-playable=true]");
+ const count=await candidates.count();
+ let chosen=false;
+ for(let i=0;i<count;i++){
+   await candidates.nth(i).click();
+   const pane=page.locator(".card-inspect-dialog");
+   if(await pane.locator("[data-play]").count()){
+     const label=await pane.locator("[data-play]").innerText();
+     if(/Invocar/i.test(label)){await pane.locator("[data-play]").click();chosen=true;break;}
+   }
+   await pane.locator("[data-close]").click();
+ }
+ assert(chosen,"No summonable combatant");
+ await page.waitForFunction(old=>[...document.querySelectorAll(".arena .team-1 .champion")].some(el=>!old.includes(el.dataset.championId)),oldIds,{timeout:20000});
+ const newId=await page.locator(".arena .team-1 .champion").evaluateAll((els,old)=>els.find(el=>!old.includes(el.dataset.championId)).dataset.championId,oldIds);
+ const newborn=page.locator('.champion[data-champion-id="'+newId+'"]');
+ const poolBefore=Number(await page.locator("#playerLineupBanner .card-pool b").innerText());
+ assert(poolBefore>=15);
+ await newborn.locator(".portrait").click();
+ const prepare=page.locator(".portrait-overlay.active .portrait-prepare-energy");
+ await prepare.waitFor();assert(await prepare.isEnabled());
+ await prepare.click();
+ await page.waitForFunction(before=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)===before-15,poolBefore);
+ // Reopening the newborn's portrait: the second paid attachment is unavailable.
+ await newborn.locator(".portrait").click();
+ await page.locator(".portrait-overlay.active .portrait-prepare-energy").waitFor();
+ assert(await page.locator(".portrait-overlay.active .portrait-prepare-energy").isDisabled());
+ assert.equal(await page.locator('.action-bar .card-prepare[data-champion-id="'+newId+'"]').count(),0);
+ console.log("PASS protected new arrival can prepare Energy without getting its own combat action bar; one attachment per turn.");
  assert.equal(forbidden.length,0,JSON.stringify(forbidden));
  assert.equal(errors.length,0,JSON.stringify(errors));
  assert.equal(failedAssets.length,0,JSON.stringify(failedAssets));

@@ -26,6 +26,8 @@ export function createOverlays({
   getCurrentTurn,
   getPlayerTeam,
   getActiveChampions,
+  getEnergyPreparation=()=>null,
+  prepareEnergy=()=>false,
 }) {
   let skillOverlay = null;
   let portraitOverlay = null;
@@ -734,6 +736,23 @@ export function createOverlays({
     </div>
   `;
 
+    // Energy is attached independently of declaring a combat action. The
+    // portrait remains available for just-summoned/protected combatants.
+    const preparation=getEnergyPreparation(champion);
+    if(preparation){
+      const action=document.createElement("button");
+      action.type="button";
+      action.className="ui-btn ui-btn--brass portrait-prepare-energy";
+      action.textContent="⚡ +1";
+      action.setAttribute("aria-label","Preparar 1 Energia (15 Momentum)");
+      action.dataset.championId=champion.id;
+      action.title=preparation.reason||"Preparar 1 Energia • 15 Momentum";
+      action.disabled=!preparation.allowed;
+      action.addEventListener("click",()=>{
+        if(prepareEnergy(champion)){action.disabled=true;closeChampionOverlay();}
+      });
+      overlay.querySelector(".portrait-overlay-content")?.appendChild(action);
+    }
     // --- Passive ---
     const passive = champion?.passive;
     const passiveName = passive?.name ? `PASSIVE — ${passive.name}` : "PASSIVE";

@@ -48,20 +48,24 @@
 .arena-cardface.is-leader{border-color:#ffe09a;box-shadow:0 0 0 1px #ffe09a,0 0 12px #a97e4a}
 .card-deck-leader{color:#e5c582;font-size:12px;line-height:1.3;margin-bottom:6px}
 
-/* UCLA-inspired physical card: metal perimeter, title plate, framed art, rules inset and stats.
-   Neutral until a card is assigned its authored Domain. No rarity gem. */
+/* Full-bleed portrait within an understated domain frame: the name sits
+   directly on the upper edge of the illustration, with a fading scrim rather
+   than a solid plate. Details remain in the inspection overlay. */
 .arena-cardface{aspect-ratio:120/170;border:0;border-radius:7px;padding:0;background:#17151b;container-type:inline-size;overflow:hidden;display:block}
-.csa-card-frame{display:grid;position:absolute;inset:0;grid-template-rows:13% 57% 10% 20%;gap:0;padding:4%;border:1px solid var(--card-trim);border-radius:7px;background:linear-gradient(150deg,var(--card-top),var(--card-bottom) 68%);box-shadow:inset 0 0 0 2px #0009,inset 0 0 0 3px #fff2}
-.csa-card-frame .cardface-name{position:relative;inset:auto;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(#1b1923ca,#08070bc9);border:1px solid var(--card-trim);border-radius:4px 4px 0 0;line-height:1.05;font-size:9cqw;padding:1px 20% 1px 2px;font-weight:800;color:#ffedc9;text-shadow:0 1px 2px #000}
-.csa-card-frame .cardface-art{position:relative;inset:auto;z-index:auto;border:1px solid var(--card-trim);border-top:0;overflow:hidden}
-.csa-card-frame .cardface-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 31%}
-.csa-card-frame .cardface-type{position:relative;inset:auto;display:flex;align-items:center;justify-content:center;line-height:1;letter-spacing:.08em;padding:0;font-size:7.8cqw;border-radius:0;background:#1c1923;border:1px solid var(--card-trim);color:#e8d7b3;white-space:nowrap}
-.csa-card-frame .cardface-cost{position:absolute;right:2%;top:2%;width:23%;aspect-ratio:1;display:grid;place-items:center;padding:0;background:radial-gradient(circle at 35% 30%,#846037,#362114 70%);border:1px solid #f0d5a4;box-shadow:0 1px 4px #000;font-size:11cqw;z-index:1}
-.cardface-rules{display:flex;flex-direction:column;gap:1px;justify-content:center;background:linear-gradient(135deg,#312c27,#1a1920);border:1px solid var(--card-trim);border-top:0;border-radius:0 0 3px 3px;color:#e8d5b6;text-align:center;overflow:hidden;font-size:7.5cqw}
-.cardface-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:1px 2px;font-variant-numeric:tabular-nums;line-height:1}
-.cardface-stat{display:flex;align-items:center;justify-content:center;gap:3px;color:#fff0d2;font-size:9.5cqw;white-space:nowrap}
-.cardface-stat i{font-style:normal;color:#bca786;font-size:8cqw}
-.cardface-rule-label{display:none}
+.csa-card-frame{display:block;position:absolute;inset:0;isolation:isolate;overflow:hidden;border:1px solid var(--card-trim);border-radius:7px;background:linear-gradient(150deg,var(--card-top),var(--card-bottom) 70%);box-shadow:inset 0 0 0 2px #0009,inset 0 0 0 3px #fff2}
+.csa-card-frame .cardface-art{position:absolute;inset:3%;z-index:-1;border:0;border-radius:4px;overflow:hidden}
+.csa-card-frame .cardface-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 42%}
+.csa-card-frame::after{content:"";position:absolute;inset:3%;border-radius:4px;pointer-events:none;z-index:-1;background:linear-gradient(180deg,#09080dd9 0%,#09080d55 12%,transparent 28%,transparent 69%,#09080d55 83%,#09080dd9 100%)}
+.csa-card-frame .cardface-name{position:absolute;top:4%;left:5%;right:23%;bottom:auto;display:flex;align-items:flex-start;justify-content:flex-start;overflow:hidden;background:none;border:0;border-radius:0;line-height:1.05;font-size:8.8cqw;padding:2px 0;font-weight:800;text-align:left;color:#fff5dd;text-shadow:0 1px 2px #000,0 0 4px #000}
+.csa-card-frame .cardface-cost{position:absolute;right:3%;top:3%;width:18%;aspect-ratio:1;display:grid;place-items:center;padding:0;background:radial-gradient(circle at 35% 30%,#846037e3,#362114d9 75%);border:1px solid #f0d5a4;box-shadow:0 1px 4px #000;font-size:11cqw;z-index:1}
+.csa-card-frame .cardface-type{position:absolute;top:auto;left:6%;right:6%;bottom:17%;display:block;text-align:center;line-height:1;letter-spacing:.07em;padding:0;font-size:7cqw;border-radius:0;background:none;border:0;color:#f4d9a3;text-shadow:0 1px 3px #000;white-space:nowrap}
+.csa-card-frame .cardface-rules{position:absolute;left:6%;right:6%;bottom:4%;height:10%;display:flex;align-items:center;justify-content:center;background:none;border:0;color:#f2e4ce;text-align:center;overflow:hidden;font-size:7.4cqw;line-height:1.08;text-shadow:0 1px 2px #000}
+.csa-card-frame .cardface-stats{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;padding:0;font-variant-numeric:tabular-nums;line-height:1}
+.csa-card-frame .cardface-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff0d2;font-size:7.7cqw;white-space:nowrap;text-shadow:0 1px 2px #000}
+.csa-card-frame .cardface-stat i{font-style:normal;color:#f2ca84;font-size:7.5cqw}
+.csa-card-frame .cardface-rule-label{display:none}
+.csa-card-frame.is-tactic .cardface-type{bottom:20%}
+.csa-card-frame.is-tactic .cardface-rules{height:14%;font-size:7.4cqw}
 .card-arena-hand .arena-cardface{flex-basis:106px;transition:transform .14s,filter .14s}
 .card-arena-hand .arena-cardface[data-playable="false"] .csa-card-frame{filter:saturate(.72);opacity:.85}
 .card-arena-hand .arena-cardface:focus-visible,.card-arena-hand .arena-cardface:hover{outline:1px solid #e9c991;transform:translateY(-2px)}
@@ -95,7 +99,6 @@
 .card-inspect-choices select{max-width:100%;padding:8px;border:1px solid #866e4d;border-radius:5px;background:#14141c;color:#f0e4cd}
 .card-active-emblem.is-filled{display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
 .card-active-emblem img{width:28px;height:28px;object-fit:cover;border:1px solid #ba9656;border-radius:4px}
-.csa-card-frame .cardface-type{font-size:7cqw}
 .card-inspect-dialog,.card-deck-editor{position:fixed;inset:0;margin:auto;box-sizing:border-box}
 .card-inspect-preview .cardface-rule-label{display:none}
 .card-inspect-footer{padding-bottom:6px;box-shadow:0 -7px 10px #15151d}
@@ -116,3 +119,24 @@
 .card-arena-mode .arena>.team-2,.card-arena-mode .arena.arena--mirrored>.team-1{justify-content:flex-end}
 .card-arena-mode .arena>.team-1::before,.card-arena-mode .arena.arena--mirrored>.team-2::before{background:linear-gradient(0deg,rgba(76,176,255,.07),transparent 75%)}
 .card-arena-mode .arena>.team-2::before,.card-arena-mode .arena.arena--mirrored>.team-1::before{background:linear-gradient(180deg,rgba(255,79,98,.07),transparent 75%)}
+
+/* Arcanexo hand: floating cards in the existing allied rail, with a shallow
+   fan and just enough overlap to read individual faces. No frame around it. */
+.card-arena-mode #playerLineupBanner.card-arena-rail{
+  background:none;border:0;box-shadow:none;border-radius:0;padding:3px 0;gap:4px;
+}
+.card-arena-mode #playerLineupBanner .card-arena-hand{
+  gap:0!important;min-height:0;padding:17px 9px 20px;align-items:center;justify-content:safe center;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#a27e47 transparent;
+}
+.card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface{
+  flex-basis:116px;margin-inline-start:calc(-1 * var(--hand-overlap,18px));
+  transform-origin:50% 92%;transform:translateY(var(--fan-y,0px)) rotate(var(--fan-angle,0deg));
+  z-index:var(--fan-z,1);transition:transform .16s ease,filter .16s;box-shadow:0 7px 15px #000a;
+}
+.card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface:first-child{margin-inline-start:0}
+.card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface:focus-visible,
+.card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface:hover{z-index:40;transform:translateY(-8px) rotate(0deg)}
+.card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface:active{transform:translateY(-3px) rotate(0deg)}
+.card-arena-mode #playerLineupBanner .card-active-emblem:not(.is-filled){border-color:transparent;background:transparent;opacity:.66}
+.portrait-prepare-energy{width:100%;color:#a2eff3!important;border-color:#4b828c!important}

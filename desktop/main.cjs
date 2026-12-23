@@ -4,7 +4,8 @@ const path=require("node:path");
 const fs=require("node:fs");
 const os=require("node:os");
 const {spawn}=require("node:child_process");
-const appName="CSA RPG com Cartas";
+const appName="Arcanexo";
+const legacyStorageName="CSA RPG com Cartas";
 const appOrigin="csa://game/";
 const smokeFile=process.env.CSA_DESKTOP_SMOKE_RESULT||"";
 const smoke=Boolean(smokeFile);
@@ -41,7 +42,7 @@ async function refreshProject(project){
 app.setName(appName);
 app.setAppUserModelId("com.csa.rpg.cartas.desktop");
 if(smoke)app.setPath("userData",fs.mkdtempSync(path.join(os.tmpdir(),"csa-smoke-")));
-else app.setPath("userData",path.join(app.getPath("appData"),appName));
+else app.setPath("userData",path.join(app.getPath("appData"),legacyStorageName));
 protocol.registerSchemesAsPrivileged([{scheme:"csa",privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}]);
 let window;
 let externalRequests=[];
@@ -74,7 +75,7 @@ app.whenReady().then(async()=>{
    nativeCloseIntercepted=true;
    if(smoke){event.preventDefault();return;}
    const choice=dialog.showMessageBoxSync(window,{
-     type:"question",title:"Sair do CSA RPG com Cartas?",message:"Existe uma partida em andamento.",
+     type:"question",title:"Sair do Arcanexo?",message:"Existe uma partida em andamento.",
      detail:"Se sair agora, a partida pode ser interrompida.",buttons:["Sair","Continuar jogando"],defaultId:1,cancelId:1,noLink:true
    });
    if(choice===0)event.preventDefault();

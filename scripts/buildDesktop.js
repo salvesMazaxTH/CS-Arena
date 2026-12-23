@@ -19,14 +19,14 @@ await clearStage();
 await fs.cp(clientBuildDir,path.join(stage,"client"),{recursive:true});
 await fs.copyFile(path.join(root,"desktop","main.cjs"),path.join(stage,"main.cjs"));
 await fs.copyFile(path.join(root,"desktop","icon.ico"),path.join(stage,"icon.ico"));
-await fs.writeFile(path.join(stage,"package.json"),JSON.stringify({name:"csa-rpg-com-cartas",version:"0.1.0",productName:"CSA RPG com Cartas",description:"CSA RPG com Cartas",author:"CSA",main:"main.cjs",private:true},null,2));
+await fs.writeFile(path.join(stage,"package.json"),JSON.stringify({name:"csa-rpg-com-cartas",version:"0.1.0",productName:"Arcanexo",description:"Arcanexo",author:"CSA",main:"main.cjs",private:true},null,2));
 const electron=JSON.parse(await fs.readFile(path.join(root,"node_modules","electron","package.json"),"utf8")).version;
 process.env.CSC_IDENTITY_AUTO_DISCOVERY="false";
 await build({
   projectDir:stage,
   targets:Platform.WINDOWS.createTarget(["portable"],Arch.x64),
   config:{
-    appId:"com.csa.rpg.cartas.desktop",productName:"CSA RPG com Cartas",
+    appId:"com.csa.rpg.cartas.desktop",productName:"Arcanexo",
     electronVersion:electron,asar:true,npmRebuild:false,
     compression:process.env.CSA_DESKTOP_FAST_PACK==="1"?"store":"normal",
     directories:{output:out},

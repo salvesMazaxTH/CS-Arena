@@ -197,6 +197,8 @@ const {
   getCurrentTurn: () => currentTurn,
   getPlayerTeam: () => playerTeam,
   getActiveChampions: () => activeChampions,
+  getEnergyPreparation: getCardEnergyPreparation,
+  prepareEnergy: requestCardEnergyPreparation,
 });
 
 const { collectClientTargets } = createTargeting({
@@ -2091,6 +2093,20 @@ let actionBarSlotOrder = []; // champion IDs for the player, sorted by combatSlo
 let currentActionBarSlot = 0;
 let actionBarEl = null; // reference to the .action-bar element in the DOM
 
+function getCardEnergyPreparation(champion) {
+  if(!cardArena||!champion?.alive||champion.team!==playerTeam||!cardState||cardState.turn<=0)return null;
+  const field=cardState.teams.find(t=>t.team===playerTeam)?.field.find(f=>f.id===champion.id);
+  if(!field)return null;
+  const momentum=cardState.momentum[playerTeam-1];
+  const reason=isResolvingTurn||gameEnded||hasConfirmedEndTurn?"Fora da fase de preparação":field.energyPreparedThisTurn?"Energia já preparada neste turno":momentum<15?"Momentum insuficiente":"";
+  return {allowed:!reason,reason};
+}
+function requestCardEnergyPreparation(champion) {
+  const live=activeChampions.get(champion?.id);
+  if(!getCardEnergyPreparation(live)?.allowed)return false;
+  socket.emit("prepareCardEnergy",{userId:live.id});
+  return true;
+}
 function getActionBarChampion() {
   if (currentActionBarSlot >= actionBarSlotOrder.length) return null;
   return activeChampions.get(actionBarSlotOrder[currentActionBarSlot]) ?? null;
@@ -2192,9 +2208,11 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
     energy.textContent="⚡ +1";
     energy.title="Preparar 1 Energia — 15 Momentum";
     energy.setAttribute("aria-label","Preparar 1 Energia (15 Momentum)");
-    const side=cardState?.teams.find(t=>t.team===playerTeam);
-    energy.disabled=!side||cardState.momentum[playerTeam-1]<15||Boolean(side.field.find(f=>f.id===champion.id)?.energyPreparedThisTurn)||hasConfirmedEndTurn;
-    energy.onclick=()=>{socket.emit("prepareCardEnergy",{userId:champion.id});energy.disabled=true;};
+    const preparation=getCardEnergyPreparation(champion);
+    energy.disabled=!preparation?.allowed;
+    if(preparation?.reason)energy.title=preparation.reason;
+    energy.dataset.championId=champion.id;
+    energy.onclick=()=>{if(requestCardEnergyPreparation(champion))energy.disabled=true;};
     skillsBar.appendChild(energy);
   }
 

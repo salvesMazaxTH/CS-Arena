@@ -89,7 +89,7 @@ twoB.setDeck(1,ids,ids[0]);twoB.setDeck(2,ids,ids[1]);for(const team of [1,2]){c
 two.startCombat();
 const supportId=twoB.seat(1).hand.find(id=>catalog[id].cardType==="supporter")??twoB.seat(1).deck.find(id=>catalog[id].cardType==="supporter");
 if(!twoB.seat(1).hand.includes(supportId)){twoB.seat(1).deck.splice(twoB.seat(1).deck.indexOf(supportId),1);twoB.seat(1).hand.push(supportId);}
-const sup=twoB.summon(1,supportId);assert.equal(twoB.momentum[0],5);assert.equal(sup.entityType,"minion");sup.runtime.cardEnergy=4;assert.equal(getClaimPoints(sup,1),4);
+const sup=twoB.summon(1,supportId);assert.equal(twoB.momentum[0],5);assert.equal(sup.entityType,"minion");twoB.changeMomentum(1,15);assert.equal(twoB.attachEnergy(1,sup.id),1);assert.equal(twoB.momentum[0],5);assert.throws(()=>twoB.attachEnergy(1,sup.id));sup.runtime.cardEnergy=4;assert.equal(getClaimPoints(sup,1),4);
 for(const team of [1,2]) {for(const u of twoB.living(team))two.combat.removeChampion(u.id);twoB.seat(team).hand.length=0;twoB.seat(team).deck.length=0;}
 assert.equal(two.checkGameEnd().winnerSlot,null);
 assert.equal(b.checkFatigue(),null);

@@ -27,7 +27,7 @@ export function cardMarkup(key,{cost=true,leader=false}={}){
  const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic",domains=domainsFor(c);
  const palette=domainColors[domains[0]]??domainColors.neutra,second=domainColors[domains[1]]??palette;
  const title=leader?"LÍDER":emblem?"TÁTICA – EMBLEMA":kindLabel(kind);
- return '<span class="csa-card-frame" style="--card-top:'+palette[0]+';--card-bottom:'+second[1]+';--card-trim:'+palette[2]+'"><span class="cardface-name">'+escapeHtml(c.name)+'</span>'+(cost?'<span class="cardface-cost" title="Custo de invocação">'+(emblem?20:kind==="supporter"?10:kind==="champion"?15:c.cost??"?")+'</span>':"")+'<span class="cardface-art"><img src="'+escapeHtml(cardArt(key))+'" alt=""></span><span class="cardface-type">'+escapeHtml(title)+'</span><span class="cardface-rules">'+(unit?'<span class="cardface-stats">'+iconStats(c)+'</span><span class="cardface-rule-label">'+escapeHtml(c.passive?.name||"Habilidades")+'</span>':escapeHtml(c.faceText??(emblem?"Emblema permanente":"Tática")))+'</span></span>';
+ return '<span class="csa-card-frame '+(unit?'is-unit':'is-tactic')+'" style="--card-top:'+palette[0]+';--card-bottom:'+second[1]+';--card-trim:'+palette[2]+'"><span class="cardface-name">'+escapeHtml(c.name)+'</span>'+(cost?'<span class="cardface-cost" title="Custo de invocação">'+(emblem?20:kind==="supporter"?10:kind==="champion"?15:c.cost??"?")+'</span>':"")+'<span class="cardface-art"><img src="'+escapeHtml(cardArt(key))+'" alt=""></span><span class="cardface-type">'+escapeHtml(title)+'</span><span class="cardface-rules">'+(unit?'<span class="cardface-stats">'+iconStats(c)+'</span><span class="cardface-rule-label">'+escapeHtml(c.passive?.name||"Habilidades")+'</span>':escapeHtml(c.faceText??(emblem?"Emblema permanente":"Tática")))+'</span></span>';
 }
 function descriptionText(entry,unit){
  if(!entry)return "";
@@ -108,6 +108,17 @@ export function renderCardRail(view,playerTeam,{opening=false,locked=false,summo
   active.classList.toggle("is-filled",!!data.activeEmblem);
   if(data.activeEmblem){const card=championDB[data.activeEmblem];active.innerHTML='<img src="'+escapeHtml(cardArt(data.activeEmblem))+'" alt=""><span>'+escapeHtml(card?.name||"Emblema ativo")+'</span>';active.onclick=()=>openCardInspection(data.activeEmblem);}
   else active.onclick=null;
-  if(local)chips.querySelectorAll("button[data-id]").forEach(btn=>btn.onclick=()=>openCardInspection(btn.dataset.id,{leader:btn.dataset.id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:data.hand,field:data.field,onPlay:choices=>summon(btn.dataset.id,choices)}));
+  if(local){
+   const cards=[...chips.querySelectorAll("button[data-id]")], count=cards.length;
+   const overlap=count<=4?18:Math.min(52,18+(count-4)*9);
+   chips.style.setProperty("--hand-overlap",overlap+"px");
+   cards.forEach((btn,i)=>{
+     const offset=count<=1?0:(i-(count-1)/2)/((count-1)/2);
+     btn.style.setProperty("--fan-angle",(offset*5).toFixed(2)+"deg");
+     btn.style.setProperty("--fan-y",(Math.abs(offset)*7).toFixed(1)+"px");
+     btn.style.setProperty("--fan-z",String(i+1));
+     btn.onclick=()=>openCardInspection(btn.dataset.id,{leader:btn.dataset.id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:data.hand,field:data.field,onPlay:choices=>summon(btn.dataset.id,choices)});
+   });
+  }
  }
 }
