@@ -9,8 +9,8 @@ export default {
 
   description() {
     return {
-      en: `Akane studies her opponent's armor. When she attacks a target with at least <b>${this.minDefense}</b> base <b>Defense</b>, her hit is always a <b>critical hit</b> and ignores <b>${this.piercingPercentage}%</b> of that target's <b>Defense</b>. Against targets below that threshold, she uses her normal <b>Critical</b> chance. After resolving Violet Onslaught, she discards <b>1 Energy</b>.`,
-      pt: `Akane estuda a armadura do oponente. Quando ataca um alvo com pelo menos <b>${this.minDefense}</b> de <b>Defesa</b> base, seu golpe é sempre um <b>acerto crítico</b> e ignora <b>${this.piercingPercentage}%</b> da <b>Defesa</b> do alvo. Contra alvos abaixo desse limite, ela usa sua chance normal de <b>Crítico</b>. Depois de resolver Violet Onslaught, descarta <b>1 Energia</b>.`,
+      en: `Akane studies her opponent's armor. When she attacks a target with at least <b>${this.minDefense}</b> base <b>Defense</b>, her hit is always a <b>critical hit</b> and ignores <b>${this.piercingPercentage}%</b> of that target's <b>Defense</b>. Against targets below that threshold, she uses her normal <b>Critical</b> chance.`,
+      pt: `Akane estuda a armadura do oponente. Quando ataca um alvo com pelo menos <b>${this.minDefense}</b> de <b>Defesa</b> base, seu golpe é sempre um <b>acerto crítico</b> e ignora <b>${this.piercingPercentage}%</b> da <b>Defesa</b> do alvo. Contra alvos abaixo desse limite, ela usa sua chance normal de <b>Crítico</b>.`,
     };
   },
 

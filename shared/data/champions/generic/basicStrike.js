@@ -11,8 +11,8 @@ const basicStrike = {
   priority: 0,
   description() {
     return {
-      en: `A plain physical blow, carrying <b>${this.bonusDamage}</b> bonus damage on top. Deals physical damage.`,
-      pt: `Um golpe físico direto, que carrega <b>${this.bonusDamage}</b> de dano bônus. Causa dano físico.`,
+      en: `A plain physical blow, dealing <b>${this.bf}% of Attack + ${this.bonusDamage}</b> base damage. Deals physical damage.`,
+      pt: `Um golpe físico direto, que causa <b>${this.bf}% do Ataque + ${this.bonusDamage}</b> de dano-base. Causa dano físico.`,
     };
   },
   targetSpec: ["enemy"],

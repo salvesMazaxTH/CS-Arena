@@ -125,6 +125,14 @@ export function preChecks(event) {
         flags: { shieldBlocked: true },
       });
 
+      // A whole-hit shield exits before normal damage hooks. Give its owning
+      // effects a precise notification without firing damage-taken passives.
+      event.context.registerHookLogs(emitCombatEvent("onShieldBlocked", {
+        attacker: event.attacker,
+        defender: event.defender,
+        shieldType: blockedBy,
+        context: event.context,
+      }, [event.defender]));
       return _buildShieldBlockResult(event, blockedBy);
     }
   }

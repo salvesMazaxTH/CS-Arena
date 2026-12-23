@@ -13,7 +13,7 @@ import {
 export function createScoreboard() {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const penaltyText = `Kill and CLAIM points score at a reduced rate from ${GENERIC_SCORE_HALVING_THRESHOLD} points on.`;
+  const penaltyText = window.CSA_CONFIG?.cardArena ? `CLAIM pontua à taxa reduzida a partir de ${GENERIC_SCORE_HALVING_THRESHOLD} pontos; eliminações mantêm seu valor fixo.` : `Kill and CLAIM points score at a reduced rate from ${GENERIC_SCORE_HALVING_THRESHOLD} points on.`;
 
   [1, 2].forEach((team) => {
     const penalty = document.getElementById(`player${team}-score-penalty`);

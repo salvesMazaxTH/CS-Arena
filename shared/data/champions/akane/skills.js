@@ -1,3 +1,4 @@
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { effectConnected } from "../../../engine/combat/effectApplication.js";
 import { formatChampionName } from "../../../ui/formatters.js";
@@ -161,5 +162,17 @@ const akaneSkills = [
     },
   },
 ];
+
+applyDescriptionParts(akaneSkills, {
+  violet_slash: {
+    mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack. On connection, applies ${this.bleedingStacks} Bleeding stack.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se acertar, aplica ${this.bleedingStacks} acúmulo de Sangramento.`}; }
+  },
+  bloodbath: {
+    mechanics() { return {en: `Gain +${this.lifeStealBuff} percentage points of Life Steal for ${this.buffDuration} turns. The first hit while active gains bonus damage equal to ${this.edgeDamagePercent}% of Attack.`, pt: `Recebe +${this.lifeStealBuff} pontos percentuais de Roubo de Vida por ${this.buffDuration} turnos. O primeiro golpe durante o efeito recebe dano bônus igual a ${this.edgeDamagePercent}% do Ataque.`}; }
+  },
+  violet_onslaught: {
+    mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. After resolving, discard 1 attached Energy.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Após resolver, descarta 1 Energia anexada.`}; }
+  }
+});
 
 export default akaneSkills;

@@ -2182,16 +2182,20 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
   const skillsBar = document.createElement("div");
   skillsBar.className = "action-bar-skills";
 
+  const cardClaimDescription = cardArena ? {
+    en: "Scores 2 points per attached Energy, up to "+(champion.entityType==="minion"?4:6)+". Does not consume Energy.",
+    pt: "Marca 2 pontos por Energia anexada, até "+(champion.entityType==="minion"?4:6)+" pontos. Não consome Energia.",
+  } : CLAIM_DESCRIPTION;
   const claimSkill = {
     key: CLAIM_ACTION_KEY,
     name: "CLAIM",
-    description: CLAIM_DESCRIPTION,
+    description: cardClaimDescription,
   };
 
   const claimBtn = document.createElement("button");
   claimBtn.className = "action-bar-skill-btn claim";
   claimBtn.textContent=cardArena?"CLAIM · "+Math.min(champion.entityType==="minion"?4:6,2*currentEnergy(champion)):"CLAIM";
-  claimBtn.title = CLAIM_DESCRIPTION;
+  claimBtn.title = resolveText(cardClaimDescription, getLocale());
 
   claimBtn.addEventListener("mouseenter", () =>
     showSkillOverlay(claimBtn, claimSkill, champion),

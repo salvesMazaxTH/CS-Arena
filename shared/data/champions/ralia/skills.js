@@ -1,3 +1,4 @@
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { effectConnected } from "../../../engine/combat/effectApplication.js";
 import { formatChampionName } from "../../../ui/formatters.js";
@@ -282,5 +283,17 @@ const raliaSkills = [
     },
   },
 ];
+
+applyDescriptionParts(raliaSkills, {
+  iron_oath: {
+    mechanics() { return {en: `Spend up to ${this.selfDamage} HP, never reducing HP below 1 (fails at 1 HP). For ${this.buffDuration} turns, lose ${this.defLoss} Defense and gain ${this.atkBuff} Attack. Then deal physical damage equal to ${this.bf}% of Attack to the chosen enemy.`, pt: `Paga até ${this.selfDamage} de HP, sem ficar abaixo de 1 HP (falha se já estiver com 1 HP). Por ${this.buffDuration} turnos, perde ${this.defLoss} de Defesa e recebe +${this.atkBuff} de Ataque. Em seguida, causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido.`}; }
+  },
+  verdict_of_the_field: {
+    mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack. If it deals damage, restore ${this.healPercent}% of effective damage as HP (at least ${this.minHeal}). If it defeats the target, score ${this.killScorePoints} additional point.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se causar dano, recupera HP equivalente a ${this.healPercent}% do dano efetivo (mínimo de ${this.minHeal}). Se derrotar o alvo, marca ${this.killScorePoints} ponto adicional.`}; }
+  },
+  decree_of_the_bastion: {
+    mechanics() { return {en: `All active enemies lose ${this.atkDebuff} Attack for ${this.debuffDuration} turns. Then deal physical damage equal to ${this.bf}% of Attack to each enemy, ignoring ${this.piercingPercentage}% of Defense. Each connected hit applies ${this.bleedStacks} Bleeding stacks.`, pt: `Todos os inimigos ativos perdem ${this.atkDebuff} de Ataque por ${this.debuffDuration} turnos. Em seguida, causa dano físico igual a ${this.bf}% do Ataque a cada inimigo, ignorando ${this.piercingPercentage}% da Defesa. Cada acerto aplica ${this.bleedStacks} acúmulos de Sangramento.`}; }
+  }
+});
 
 export default raliaSkills;

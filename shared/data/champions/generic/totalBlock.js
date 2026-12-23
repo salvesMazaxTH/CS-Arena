@@ -8,8 +8,8 @@ const totalBlock = {
   effectDuration: 1,
   description() {
     return {
-      en: `The champion braces completely: the next instance of damage taken is fully negated, along with every negative status effect this turn.`,
-      pt: `O campeão se blinda por completo: a próxima instância de dano sofrida é totalmente anulada, junto com todo efeito de status negativo neste turno.`,
+      en: "On success, fully blocks the next instance of damage this turn and prevents negative status effects until that block is consumed or the turn ends. First attempt succeeds 100%; each consecutive successful use halves the next chance. A failed attempt or a turn without using it resets the streak.",
+      pt: "Se tiver sucesso, anula a próxima instância de dano neste turno e impede efeitos de status negativos até consumir o bloqueio ou o turno acabar. A primeira tentativa tem 100% de sucesso; cada uso consecutivo bem-sucedido reduz pela metade a chance seguinte. Uma falha ou um turno sem usar a habilidade reinicia a sequência.",
     };
   },
   targetSpec: ["self"],

@@ -30,8 +30,8 @@ const tharoxSkills = [
     },
     mechanicsDescription() {
       return {
-        en: `Tharox gains ${this.damageReductionAmount}% Damage Reduction for ${this.damageReductionDuration} turns before the taunt check; he keeps it even if the taunt fails. First use has a 100% success chance. Each consecutive use divides that chance by 3; failure or a full turn without using this skill resets the streak. On success, all living enemies are Taunted for ${this.tauntDuration} turn. While Taunted, they cannot use CLAIM, and redirectable skills targeting enemies are redirected to Tharox. Absolute Damage ignores his Damage Reduction.`,
-        pt: `Tharox ganha ${this.damageReductionAmount}% de Redução de Dano por ${this.damageReductionDuration} turnos antes da tentativa de Provocação; ele mantém a redução mesmo se ela falhar. A primeira tentativa tem 100% de chance de sucesso. Cada uso consecutivo divide essa chance por 3; uma falha ou um turno inteiro sem usar esta skill reinicia a sequência. Se tiver sucesso, todos os inimigos vivos ficam Provocados por ${this.tauntDuration} turno. Enquanto estiverem Provocados, não podem usar CLAIM, e habilidades redirecionáveis com alvo inimigo são desviadas para Tharox. Dano Absoluto ignora a Redução de Dano.`,
+        en: `Tharox gains ${this.damageReductionAmount}% Damage Reduction for ${this.damageReductionDuration} turns before the taunt check; he keeps it even if the taunt fails. First use has a 100% success chance. Each consecutive use divides that chance by 3; failure or a full turn without using this skill resets the streak. On success, all living enemies eligible to be Taunted are Taunted for ${this.tauntDuration} turn. While Taunted, they cannot use CLAIM, and redirectable skills targeting enemies are redirected to Tharox. Absolute Damage ignores his Damage Reduction.`,
+        pt: `Tharox ganha ${this.damageReductionAmount}% de Redução de Dano por ${this.damageReductionDuration} turnos antes da tentativa de Provocação; ele mantém a redução mesmo se ela falhar. A primeira tentativa tem 100% de chance de sucesso. Cada uso consecutivo divide essa chance por 3; uma falha ou um turno inteiro sem usar esta habilidade reinicia a sequência. Se tiver sucesso, todos os inimigos vivos que podem ser afetados ficam Provocados por ${this.tauntDuration} turno. Enquanto estiverem Provocados, não podem usar CLAIM, e habilidades redirecionáveis com alvo inimigo são desviadas para Tharox. Dano Absoluto ignora a Redução de Dano.`,
       };
     },
     description() {
@@ -247,6 +247,7 @@ const tharoxSkills = [
         hookScope: {
           onBeforeDmgTaking: "defender",
           onAfterDmgTaking: "defender",
+          onShieldBlocked: "defender",
         },
 
         onBeforeDmgTaking({ defender, context }) {
@@ -275,10 +276,18 @@ const tharoxSkills = [
         // ============================================================
         // If the damage has just destroyed the SupremeShield, the healing occurs
         // immediately after that damage.
-        onAfterDmgTaking({ defender, damage, context }) {
-          if (defender !== user) return;
-          if (damage <= 0) return;
+        onShieldBlocked({ defender, shieldType, context }) {
+          if (shieldType !== "supreme") return;
+          return this.resolveShieldLoss({ defender, context });
+        },
 
+        onAfterDmgTaking({ defender, damage, context }) {
+          if (damage <= 0) return;
+          return this.resolveShieldLoss({ defender, context });
+        },
+
+        resolveShieldLoss({ defender, context }) {
+          if (defender !== user) return;
           const supremeShield = defender.runtime?.shields?.some(
             (shield) =>
               shield?.type === "supreme" &&
@@ -379,7 +388,7 @@ applyDescriptionParts(tharoxSkills, {
   },
   apotheosis_of_the_monolith: {
     flavor: { en: "The Monolith raises an unbreakable bulwark around Tharox, then returns some of its force when it falls.", pt: "O Monólito ergue uma barreira suprema ao redor de Tharox e devolve parte da força quando ela cai." },
-    mechanics() { return { en: `For ${this.effectDuration} turns, gain a Supreme Shield and +${this.defBonusWhileShielded} Defense. On activation, heal HP equal to the Defense bonus. When the shield breaks from damage, heal ${this.healingUponShieldBreakPercent}% of that bonus; if it expires intact, heal the same amount then. After resolving, discard 1 attached Energy if available.`, pt: `Por ${this.effectDuration} turnos, recebe um Escudo Supremo e +${this.defBonusWhileShielded} de Defesa. Ao ativar, recupera HP igual ao bônus de Defesa. Quando o escudo é quebrado por dano, recupera ${this.healingUponShieldBreakPercent}% desse bônus; se expirar intacto, recupera o mesmo valor ao expirar. Após resolver, descarta 1 Energia anexada, se houver.` }; },
+    mechanics() { return { en: `Gain a Supreme Shield and +${this.defBonusWhileShielded} Defense for ${this.effectDuration} turns. On activation, recover HP equal to all positive Defense above base Defense. When the shield blocks a hit and is consumed, immediately recover ${this.healingUponShieldBreakPercent}% of that bonus Defense at that moment. If it expires unused, instead recover ${this.defBonusWhileShielded * this.healingUponShieldBreakPercent / 100} HP. After resolving, discard 1 attached Energy if available.`, pt: `Recebe Escudo Supremo e +${this.defBonusWhileShielded} de Defesa por ${this.effectDuration} turnos. Ao ativar, recupera HP igual a toda a Defesa acima da Defesa base. Quando o escudo bloqueia um golpe e é consumido, recupera imediatamente ${this.healingUponShieldBreakPercent}% da Defesa bônus naquele momento. Se o escudo expirar intacto, recupera ${this.defBonusWhileShielded * this.healingUponShieldBreakPercent / 100} de HP. Após resolver, descarta 1 Energia anexada, se houver.` }; },
   },
 });
 

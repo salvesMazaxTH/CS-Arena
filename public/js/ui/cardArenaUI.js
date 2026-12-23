@@ -39,7 +39,8 @@ export function cardMarkup(key,{cost=true,leader=false}={}){
 function descriptionText(entry,unit){
  if(!entry)return "";
  try{
-   const raw=typeof entry.description==="function"?entry.description.call(entry,unit):entry.description;
+   const description=entry.mechanicsDescription??entry.description;
+   const raw=typeof description==="function"?description.call(entry,unit):description;
    const value=resolveText(raw??"","pt");
    return String(value??"").replace(/<[^>]*>/g,"").trim();
  }catch{return "Descrição indisponível nesta prévia."}

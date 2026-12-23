@@ -12,8 +12,8 @@ const kaiSkills = [
     hitVfx: "fire_punch",
     description() {
       return {
-        en: `Kai throws a plain blow with a fist wrapped in flame, carrying <b>${this.bonusDamage}</b> bonus damage on top. Deals physical damage.`,
-        pt: `Kai desfere um golpe simples com o punho envolto em chamas, que carrega <b>${this.bonusDamage}</b> de dano bônus. Causa dano físico.`,
+        en: `Kai throws a plain blow with a fist wrapped in flame, dealing <b>${this.bf}% of Attack + ${this.bonusDamage}</b> base damage. Deals physical damage.`,
+        pt: `Kai desfere um golpe simples com o punho envolto em chamas, que causa <b>${this.bf}% do Ataque + ${this.bonusDamage}</b> de dano-base. Causa dano físico.`,
       };
     },
   },

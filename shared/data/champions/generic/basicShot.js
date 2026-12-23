@@ -11,8 +11,8 @@ const basicShot = {
   priority: 0,
   description() {
     return {
-      en: `A plain ranged shot, carrying <b>${this.bonusDamage}</b> bonus damage on top. Physical or magical, depending on the champion.`,
-      pt: `Um disparo à distância direto, que carrega <b>${this.bonusDamage}</b> de dano bônus. Físico ou mágico, dependendo do campeão.`,
+      en: `A plain ranged shot, dealing <b>${this.bf}% of Attack + ${this.bonusDamage}</b> base damage. Physical or magical, depending on the champion.`,
+      pt: `Um disparo à distância direto, que causa <b>${this.bf}% do Ataque + ${this.bonusDamage}</b> de dano-base. Físico ou mágico, dependendo do campeão.`,
     };
   },
   targetSpec: ["enemy"],

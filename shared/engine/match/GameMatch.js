@@ -24,6 +24,7 @@ import {
 
 // Every living entity a team fields counts against this, minions included.
 const MAX_ENTITIES_PER_TEAM = 8;
+const CARD_KILL_POINTS = Object.freeze({ champion: 4, supporter: 2, minion: 1 });
 
 // Percentage stats are left alone: they are already small and rounding to five
 // would distort them.
@@ -702,36 +703,35 @@ class CombatState {
     const scoringSlot = scoringTeam - 1;
     const victimSlot = champion.team - 1;
     const isMinion = champion.entityType === "minion";
-    // The pre-damage stamp only describes the turn it was taken on; a death
-    // that never went through a DamageEvent has to be valued live.
-    const stampedValue =
-      champion.runtime?.claimValueBeforeDeathTurn === this.currentTurn
+    const cardBattle = this.match.cardBattle;
+    const leavesNoDeath = champion.runtime?.leavesNoDeath === true;
+    let claimValueAtDeath = 0, deathBonus = 0, comebackBonus = 0, rawKillPoints = 0;
+    if (cardBattle) {
+      // A supporter uses the legacy "minion" field representation. Its authored
+      // card kind determines its score, not that representation or attached Energy.
+      const catalogKind = cardBattle.catalog[champion.championKey]?.cardType;
+      const kind = catalogKind === "supporter" || champion.entityType === "supporter"
+        ? "supporter" : isMinion ? "minion" : "champion";
+      deathBonus = leavesNoDeath ? 0 : CARD_KILL_POINTS[kind];
+      rawKillPoints = deathBonus;
+    } else {
+      // Preserve the old arena's momentum-dependent scoring only outside card mode.
+      const stampedValue = champion.runtime?.claimValueBeforeDeathTurn === this.currentTurn
         ? Number(champion.runtime.claimValueBeforeDeath) || 0
         : getClaimPoints(champion, this.currentTurn);
-    const claimValueAtDeath = Math.min(
-      getClaimMaxPoints(champion),
-      Math.max(0, stampedValue),
-    );
-
-    // Every death concedes the CLAIM value of the dead champion at the moment of death (even if 0) plus a fixed 2pts bonus for the kill itself.
-    const deathBonus = 2;
-    // If the team receiving the points is 10pts or more behind on the scoreboard, they get
-    // an additional 2pts bonus (totaling 4pts bonus for the kill).
-    // Minions never grant the comeback bonus.
-    const scoreDeficit =
-      (this.playerScores[victimSlot] || 0) -
-      (this.playerScores[scoringSlot] || 0);
-    const comebackBonus = !isMinion && scoreDeficit >= 10 ? 2 : 0;
-    const rawKillPoints = champion.runtime?.leavesNoDeath
-      ? 0
-      : claimValueAtDeath + deathBonus + comebackBonus;
+      claimValueAtDeath = Math.min(getClaimMaxPoints(champion), Math.max(0, stampedValue));
+      deathBonus = 2;
+      const deficit = (this.playerScores[victimSlot] || 0) - (this.playerScores[scoringSlot] || 0);
+      comebackBonus = !isMinion && deficit >= 10 ? 2 : 0;
+      rawKillPoints = leavesNoDeath ? 0 : claimValueAtDeath + deathBonus + comebackBonus;
+    }
 
     let scoreAwarded = false;
     let killPoints = 0;
     const scoreBefore = this.playerScores[scoringSlot] || 0;
 
     if (rawKillPoints > 0) {
-      killPoints = this.addPointForSlot(scoringSlot, rawKillPoints, true);
+      killPoints = this.addPointForSlot(scoringSlot, rawKillPoints, !cardBattle);
       scoreAwarded = true;
     }
 

@@ -1,3 +1,4 @@
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import basicStrike from "../generic/basicStrike.js";
 import { fixateOn } from "./passive.js";
@@ -135,5 +136,17 @@ const ronanSkills = [
     },
   },
 ];
+
+applyDescriptionParts(ronanSkills, {
+  knuckle_flare: {
+    mechanics() { return {en: `Deals Fire physical damage equal to ${this.bf}% of Attack to the chosen enemy.`, pt: `Causa dano físico de Fogo igual a ${this.bf}% do Ataque ao inimigo escolhido.`}; }
+  },
+  say_that_again: {
+    mechanics() { return {en: `Ignores existing Taunts when choosing the target. Ronan replaces his own fixation with the chosen enemy for ${this.tauntDuration} turns, deals Fire physical damage equal to ${this.bf}% of Attack, and Taunts the enemy for the same duration. Other hits cannot replace this chosen fixation while it lasts.`, pt: `Ignora Provocação ao escolher o alvo. Ronan substitui sua fixação pelo inimigo escolhido por ${this.tauntDuration} turnos, causa dano físico de Fogo igual a ${this.bf}% do Ataque e Provoca o inimigo pela mesma duração. Outros golpes não substituem essa fixação escolhida enquanto ela durar.`}; }
+  },
+  ignisars_temper: {
+    mechanics() { return {en: `Deals Fire physical damage equal to ${this.bf}% of Attack, plus bonus damage equal to ${this.ragePercentAsBonus}% of the Attack accumulated by Short Fuse.`, pt: `Causa dano físico de Fogo igual a ${this.bf}% do Ataque, mais dano bônus equivalente a ${this.ragePercentAsBonus}% do Ataque acumulado por Short Fuse.`}; }
+  }
+});
 
 export default ronanSkills;
