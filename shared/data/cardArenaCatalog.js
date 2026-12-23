@@ -7,7 +7,7 @@ import formiga_orbital from "./supporters/formiga_orbital/index.js";
 import cata_vento_ambulante from "./supporters/cata_vento_ambulante/index.js";
 import dragao_lanca_aerea from "./supporters/dragao_lanca_aerea/index.js";
 import dragao_filhote from "./supporters/dragao_filhote/index.js";
-export const championKeys=["kai","ralia","tharox","vael","voltexz","akane","zophirox","ronan","node_sparckina_07"];
+export const championKeys=["kai","ralia","tharox","vael","voltexz","akane","zophirox","ronan","node_sparckina_07","jeff_the_death"];
 const supporters={sentinela_coral,guerreiro_igneo,naja_cobradora,formiga_orbital,cata_vento_ambulante,dragao_lanca_aerea,dragao_filhote};
 const cardTactics={
   conversao_de_reserva:{name:"Conversão de Recursos",cardType:"tactic",cost:5,domains:["trevas","tormenta"],portrait:"/assets/portraits/tactics/conversao_de_reserva.png",unreleased:false,description:"Descarte 1 outra carta da sua mão. Escolha 1 combatente aliado em campo e prepare 1 Energia nele gratuitamente.",faceText:"Descarte 1 • Prepare 1 Energia."},

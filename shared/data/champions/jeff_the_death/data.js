@@ -1,7 +1,10 @@
 export default {
   name: "Jeff The Death",
-  unreleased: true,
-  releaseHold: "resource-system-refactor",
+  unreleased: false,
+  domains: ["trevas"],
+  cardType: "champion",
+  returnToDeckOnDeath: true,
+  faceText: "Ao morrer, retorna ao topo do baralho e se fortalece.",
   releaseDate: "2026-03-18",
   portrait: "/assets/portraits/jeff_the_death.webp",
 
@@ -10,6 +13,5 @@ export default {
   Defense: 90,
   Speed: 50,
 
-  classKey: "brawler",
   species: ["divinity"],
 };

@@ -213,7 +213,7 @@ export class CardBattleState {
     const validation=validateCardDeck(ids,this.catalog,leaderId,domains);
     if (!validation.ok) throw new Error(validation.errors.join(" "));
     const shuffled=openingDeck(ids,this.catalog,leaderId,this.rng,validation.domains);
-    this.seats[slot]={...shuffled,leaderId,domains:validation.domains,openingPlayed:false,summonDiscountTurn:0,rotation:null,rotationUsedTurn:0,discard:[],activeEmblem:null};
+    this.seats[slot]={...shuffled,leaderId,domains:validation.domains,openingPlayed:false,summonDiscountTurn:0,rotation:null,rotationUsedTurn:0,cardDeathCounts:new Map(),discard:[],activeEmblem:null};
     return this.view(team);
   }
   get ready() { return this.seats.every(Boolean); }
@@ -301,7 +301,7 @@ export class CardBattleState {
     try {
       unit=this.combat.spawnChampion({
         championKey:id,team,combatSlot,asEntityType:kind==="supporter"?"minion":"champion",
-        spawnProtection:!opening,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:id},
+        spawnProtection:!opening,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:id,...(card.returnToDeckOnDeath?{deathCounter:s.cardDeathCounts.get(id)??0}:{})},
       });
     } catch(error) {
       s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw error;
@@ -345,7 +345,7 @@ export class CardBattleState {
     // Pay before the arrival hooks so ramp effects see the real pool.
     this.changeMomentum(team,-r.cost);
     let incoming;
-    try{incoming=this.combat.spawnChampion({championKey:r.cardId,team,combatSlot:slot,asEntityType:kind==="supporter"?"minion":"champion",spawnProtection:true,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:r.cardId}});}catch(error){console.error("Rotation spawn failed",error);}
+    try{incoming=this.combat.spawnChampion({championKey:r.cardId,team,combatSlot:slot,asEntityType:kind==="supporter"?"minion":"champion",spawnProtection:true,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:r.cardId,...(this.catalog[r.cardId].returnToDeckOnDeath?{deathCounter:seat.cardDeathCounts.get(r.cardId)??0}:{})}});}catch(error){console.error("Rotation spawn failed",error);}
     if(!incoming){this.combat.restoreInactive(unit.id);seat.hand.splice(index,0,r.cardId);this.changeMomentum(team,r.cost);this.cancelRotation(team,userId);return null;}
     unit.runtime.cardEnergy=0;
     unit.runtime.recycledCard=true;
@@ -414,7 +414,21 @@ export class CardBattleState {
     return card;
   }
   recordDeath(unit) {
-    if(unit?.runtime?.cardBattle) unit.runtime.cardEnergy=0;
+    if(!unit?.runtime?.cardBattle)return;
+    unit.runtime.cardEnergy=0;
+    const id=unit.runtime.deckCardId;
+    // Only the original physical card can return. No manufactured tokens,
+    // ordinary retreats, or duplicate death processing can recycle it.
+    if(!unit.runtime.deckCard||unit.runtime.leavesNoDeath||
+       unit.runtime.returnedToDeckOnDeath||!this.catalog[id]?.returnToDeckOnDeath||
+       (unit.alive&&unit.HP>0))return;
+    const seat=this.seat(unit.team);
+    if(seat.hand.includes(id)||seat.deck.includes(id))return;
+    const count=Math.min(2,(seat.cardDeathCounts.get(id)??0)+1);
+    seat.cardDeathCounts.set(id,count);
+    unit.runtime.deathCounter=count;
+    unit.runtime.returnedToDeckOnDeath=true;
+    seat.deck.unshift(id);
   }
   checkFatigue() {
     if (!this.ready || !this.seats.every(s=>s.openingPlayed)) return null;

@@ -18,7 +18,10 @@ const jeffTheDeathSkills = [
     key: "funeral_strike",
     name: "Funeral Strike",
 
-    bf: 55,
+    bf: 70,
+    energyCost: 2,
+    adjacentBF: 30,
+    type: "physical",
     contact: true,
     damageMode: "piercing",
     piercingPercentage: 70, // 70% Piercing Damage
@@ -26,8 +29,8 @@ const jeffTheDeathSkills = [
 
     description() {
       return {
-        en: `Jeff swings like a man already dead — because he has been, more than once. Deals <b>Piercing Damage</b> (<b>${this.piercingPercentage}%</b> Piercing) to the chosen enemy. If Jeff has already died before, the strike also lands on adjacent champions.`,
-        pt: `Jeff golpeia como um homem já morto — porque já foi, mais de uma vez. Causa <b>Dano Perfurante</b> (<b>${this.piercingPercentage}%</b> Perfurante) ao inimigo escolhido. Se Jeff já morreu antes, o golpe também atinge campeões adjacentes.`,
+        en: `Jeff swings like a man already dead — because he has been, more than once. Deals <b>Piercing Damage</b> (<b>${this.piercingPercentage}%</b> Piercing) to the chosen enemy. If Jeff has already died before, the strike also hits adjacent enemies for <b>30% of Attack</b> base damage each.`,
+        pt: `Jeff golpeia como um homem já morto — porque já foi, mais de uma vez. Causa <b>Dano Perfurante</b> (<b>${this.piercingPercentage}%</b> Perfurante) ao inimigo escolhido. Se Jeff já morreu antes, o golpe também atinge inimigos adjacentes, com dano-base de <b>30% do Ataque</b> em cada um.`,
       };
     },
 
@@ -64,12 +67,12 @@ const jeffTheDeathSkills = [
       if (user.runtime.deathCounter <= 0) return results;
 
       const adjacentEnemies =
-        context.getAdjacentChampions(enemy) || [];
+        (context.getAdjacentChampions(enemy) || []).filter(unit => unit.alive);
 
       // Deal damage to each adjacent enemy.
       for (const adjacentEnemy of adjacentEnemies) {
         const result = new DamageEvent({
-          baseDamage,
+          baseDamage: user.Attack * this.adjacentBF / 100,
           mode: this.damageMode,
           piercingPercentage: this.piercingPercentage,
           attacker: user,
@@ -96,10 +99,11 @@ const jeffTheDeathSkills = [
     name: "Death's Embrace",
 
     bf: 40,
+    energyCost: 2,
+    type: "magical",
     damageMode: "standard",
 
     markDuration: 2,
-    rewardAttack: 20,
     punishPercent: 0.2,
 
     contact: false,
@@ -116,8 +120,8 @@ const jeffTheDeathSkills = [
 
     description() {
       return {
-        en: `Death picks a name and waits to see if it holds. Deals damage to the chosen target and marks them for <b>${this.markDuration}</b> turn(s). If the target dies while marked, Jeff gains <b>+${this.rewardAttack}</b> permanent <b>Attack</b>. Otherwise, the target takes bonus damage equal to <b>${this.punishPercent * 100}%</b> of their current HP at the start of each turn.`,
-        pt: `A Morte escolhe um nome e espera para ver se ele se confirma. Causa dano ao alvo escolhido e o marca por <b>${this.markDuration}</b> turno(s). Se o alvo morrer enquanto marcado, Jeff ganha <b>+${this.rewardAttack}</b> de <b>Ataque</b> permanente. Caso contrário, o alvo sofre dano bônus igual a <b>${this.punishPercent * 100}%</b> do seu HP atual no início de cada turno.`,
+        en: `Death picks a name and waits to see if it holds. Deals damage to the chosen target and marks them for <b>${this.markDuration}</b> turn(s). The target takes absolute damage equal to <b>${this.punishPercent * 100}%</b> of their current HP at the start of each turn.`,
+        pt: `A Morte escolhe um nome e espera para ver se ele se confirma. Causa dano ao alvo escolhido e o marca por <b>${this.markDuration}</b> turno(s). O alvo sofre dano absoluto igual a <b>${this.punishPercent * 100}%</b> do seu HP atual no início de cada turno.`,
       };
     },
 
@@ -139,24 +143,21 @@ const jeffTheDeathSkills = [
       }).execute();
 
       const mainDamage = Array.isArray(damageResult) ? damageResult[0] : damageResult;
-      if (!mainDamage?.landed) return damageResult;
-
-      // Mark the enemy.
-      enemy.runtime.markedByDeathsEmbrace = true;
+      if (!mainDamage?.landed || !enemy.alive) return damageResult;
 
       const skill = this;
       const punishPercent = this.punishPercent;
-      const rewardAttack = this.rewardAttack;
 
       enemy.runtime.hookEffects ??= [];
 
-      enemy.addHookEffect({
+      const effect = {
         type: "debuff",
         key: "deaths_embrace_mark",
         subtypes: ["dot", "magical"],
         expiresAtTurn:
           context.currentTurn + this.markDuration,
 
+        onRemoved({owner}) { owner.runtime.markedByDeathsEmbrace = false; },
         onTurnStart({ owner, context }) {
           if (!owner.runtime.markedByDeathsEmbrace) return;
 
@@ -208,33 +209,13 @@ const jeffTheDeathSkills = [
             },
           };
         },
-      }, context);
-
-      user.runtime.hookEffects ??= [];
-
-      user.addHookEffect({
-        type: "buff",
-        key: "deaths_embrace_buff",
-        expiresAtTurn:
-          context.currentTurn + this.markDuration,
-
-        onChampionDeath({ deadChampion, context }) {
-          if (deadChampion !== enemy) return;
-
-          // Reward: Jeff gains permanent Attack.
-          user.modifyStat({
-            statName: "Attack",
-            amount: rewardAttack,
-            isPermanent: true,
-            context,
-          });
-
-          user.runtime.hookEffects =
-            user.runtime.hookEffects.filter(
-              (effect) => effect.key !== "deaths_embrace_buff",
-            );
-        },
-      }, context);
+      };
+      // Refresh instead of stacking identical marks; prevented applications
+      // leave the existing effect intact.
+      if (enemy.addHookEffect(effect, context)) {
+        enemy.runtime.hookEffects = enemy.runtime.hookEffects.filter(h => h.key !== effect.key || h === effect);
+        enemy.runtime.markedByDeathsEmbrace = true;
+      }
 
       return damageResult;
     },
@@ -245,12 +226,13 @@ const jeffTheDeathSkills = [
     name: "Death's Inevitability",
 
     bf: 50,
+    energyCost: 3,
+    type: "magical",
 
     contact: false,
     damageMode: "standard",
 
     isUltimate: true,
-    momentumCost: 55,
 
     priority: 0,
 
@@ -258,8 +240,8 @@ const jeffTheDeathSkills = [
 
     description() {
       return {
-        en: `Some verdicts don't wait for a killing blow — Jeff has already signed this one. Deals moderate damage to the chosen target and marks them for death. At the start of the next turn, if the target is below <b>${this.threshold * 100}%</b> HP, Death claims them.`,
-        pt: `Alguns vereditos não esperam pelo golpe final — Jeff já assinou este. Causa dano moderado ao alvo escolhido e o marca para morrer. No início do próximo turno, se o alvo estiver abaixo de <b>${this.threshold * 100}%</b> de HP, a Morte o reivindica.`,
+        en: `Some verdicts don't wait for a killing blow — Jeff has already signed this one. Deals moderate damage to the chosen target and marks them for death. At the start of the next turn, if the target is at or below <b>${this.threshold * 100}%</b> of maximum HP, Death claims them.`,
+        pt: `Alguns vereditos não esperam pelo golpe final — Jeff já assinou este. Causa dano moderado ao alvo escolhido e o marca para morrer. No início do próximo turno, se o alvo estiver com <b>${this.threshold * 100}%</b> ou menos de seu HP máximo, a Morte o reivindica.`,
       };
     },
 
@@ -280,11 +262,11 @@ const jeffTheDeathSkills = [
         allChampions: context?.allChampions,
       }).execute();
 
+      const mainDamage = Array.isArray(damageResult) ? damageResult[0] : damageResult;
+      if (!mainDamage?.landed || !enemy.alive) return damageResult;
       const threshold = this.threshold;
       const triggerTurn =
         (context.currentTurn ?? 0) + 1;
-
-      enemy.runtime.markedByDeathsInevitability = true;
 
       // Internal hook for the inevitable execution.
       const hook = {
@@ -292,7 +274,8 @@ const jeffTheDeathSkills = [
         key: "death_claim_execution",
         group: "deathClaim",
         triggerTurn,
-        expiresAtTurn: triggerTurn + 1,
+        expiresAtTurn: triggerTurn,
+        onRemoved({owner}) { owner.runtime.markedByDeathsInevitability = false; },
 
         priority: -999,
 
@@ -312,7 +295,10 @@ const jeffTheDeathSkills = [
           // Check only once, at the start of the following turn.
           if (context.currentTurn !== this.triggerTurn) return;
 
-          if (owner.HP / owner.maxHP > threshold) return;
+          if (owner.HP / owner.maxHP > threshold) {
+            owner.runtime.markedByDeathsInevitability = false;
+            return;
+          }
 
           owner.runtime.deathClaimTriggered = true;
 
@@ -353,10 +339,10 @@ const jeffTheDeathSkills = [
       };
 
       enemy.runtime.hookEffects ??= [];
-      enemy.runtime.hookEffects = enemy.runtime.hookEffects.filter(
-        (effect) => effect.key !== "death_claim_execution",
-      );
-      enemy.addHookEffect(hook, context);
+      if (enemy.addHookEffect(hook, context)) {
+        enemy.runtime.hookEffects = enemy.runtime.hookEffects.filter(effect => effect.key !== hook.key || effect === hook);
+        enemy.runtime.markedByDeathsInevitability = true;
+      }
 
       return damageResult;
     },
