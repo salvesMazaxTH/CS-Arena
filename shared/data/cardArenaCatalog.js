@@ -4,8 +4,11 @@ import sentinela_coral from "./supporters/sentinela_coral/index.js";
 import guerreiro_igneo from "./supporters/guerreiro_igneo/index.js";
 import naja_cobradora from "./supporters/naja_cobradora/index.js";
 import formiga_orbital from "./supporters/formiga_orbital/index.js";
-export const championKeys=["kai","ralia","tharox","vael","voltexz","akane","zophirox","ronan"];
-const supporters={sentinela_coral,guerreiro_igneo,naja_cobradora,formiga_orbital};
+import cata_vento_ambulante from "./supporters/cata_vento_ambulante/index.js";
+import dragao_lanca_aerea from "./supporters/dragao_lanca_aerea/index.js";
+import dragao_filhote from "./supporters/dragao_filhote/index.js";
+export const championKeys=["kai","ralia","tharox","vael","voltexz","akane","zophirox","ronan","node_sparckina_07"];
+const supporters={sentinela_coral,guerreiro_igneo,naja_cobradora,formiga_orbital,cata_vento_ambulante,dragao_lanca_aerea,dragao_filhote};
 const cardTactics={
   conversao_de_reserva:{name:"Conversão de Recursos",cardType:"tactic",cost:5,domains:["neutra"],portrait:"/assets/portraits/tactics/conversao_de_reserva.png",unreleased:false,description:"Descarte 1 outra carta da sua mão. Escolha 1 combatente aliado em campo e prepare 1 Energia nele gratuitamente.",faceText:"Descarte 1 • Prepare 1 Energia."},
   emblem_fire_lord:{name:"Emblema do Senhor do Fogo",cardType:"tactic",subtype:"emblem",cost:20,domains:["furia"],portrait:"/assets/portraits/tactics/firelord-original.png",unreleased:false,emblemKey:"card_fire_lord",description:"Seus ataques de Fogo causam 20 de dano bônus. Sem requisito de campo.",faceText:"Ataques de Fogo: +20 dano."},
@@ -20,12 +23,12 @@ export function makeCardArenaCatalog(){
    cards[key]={...base,skills,cardType:"champion"};
  }
  for(const [key,base] of Object.entries(supporters)){
-   const skills=ensureCombatantBasics(base.skills,"basic_strike");
+   const skills=ensureCombatantBasics(base.skills,key==="cata_vento_ambulante"?"basic_shot":"basic_strike");
    if(key==="guerreiro_igneo")skills[0]={...skills[0],element:"fire"};
    cards[key]={...base,skills,cardType:"supporter"};
  }
  return {...cards,...cardTactics};
 }
 export function cardArenaDecks(catalog){
- return [{id:"starter_arena",name:"Primeira Legião",leaderId:"ronan",champions:Object.keys(catalog),emblems:[]}];
+ return [{id:"starter_arena",name:"Primeira Legião",leaderId:"ronan",domains:["furia","tormenta"],champions:["kai","ralia","vael","voltexz","akane","ronan","node_sparckina_07","guerreiro_igneo","formiga_orbital","cata_vento_ambulante","dragao_lanca_aerea","dragao_filhote","conversao_de_reserva","emblem_fire_lord","emblem_rising_inferno"].filter(id=>catalog[id]),emblems:[]}];
 }

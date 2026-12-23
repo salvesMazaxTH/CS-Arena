@@ -7,7 +7,7 @@ import { DamageEvent } from "../shared/engine/combat/DamageEvent.js";
 import { emitCombatEvent } from "../shared/engine/combat/combatEvents.js";
 import { decayShields } from "../shared/core/championCombat.js";
 
-const catalog=makeTestArenaCatalog(),deck=cardArenaDecks(catalog)[0];
+const catalog=makeTestArenaCatalog(),deck={champions:["kai","ralia","tharox","vael","voltexz","akane","zophirox","ronan","sentinela_coral","guerreiro_igneo","naja_cobradora","formiga_orbital","conversao_de_reserva","emblem_fire_lord","emblem_rising_inferno"]};
 for(const key of championKeys){
  const data=catalog[key];
  assert(data.passive);
@@ -19,7 +19,7 @@ for(const key of championKeys){
   assert(Number.isInteger(skill.energyCost),key+" "+skill.key+" Energy");
  }
 }
-console.log("PASS all eight released Champion kits have bilingual descriptions and Energy requirements");
+console.log("PASS all released Champion kits have bilingual descriptions and Energy requirements");
 
 function fresh(){
  const match=new GameMatch({cardBattle:{catalog}}),b=match.cardBattle;
@@ -86,13 +86,13 @@ for(const key of Object.keys(catalog).filter(k=>catalog[k].cardType==="supporter
  }
  const supporter=b.summon(1,key);
  assert.equal(supporter.runtime.takingTheField,true,key);
- const action={userId:supporter.id,skillKey:"basic_strike",targetIds:{enemy:enemy.id},turn:1,momentumCost:0};
+ const action={userId:supporter.id,skillKey:supporter.skills.find(s=>["basic_strike","basic_shot"].includes(s.key)).key,targetIds:{enemy:enemy.id},turn:1,momentumCost:0};
  const result=r.executeSkillAction(action,new Map(),ctx());
  assert.equal(result.reason,"denied",key);
  delete supporter.runtime.takingTheField;
  assert.equal(r.executeSkillAction(action,new Map(),ctx()).executed,true,key);
 }
-console.log("PASS all four paid supporter arrivals wait a turn, act afterwards");
+console.log("PASS all paid supporter arrivals wait a turn, act afterwards");
 
 import {Action} from "../shared/engine/combat/Action.js";
 {
@@ -127,3 +127,25 @@ console.log("PASS CLAIM +1 resolves before priority-zero attacks and after Total
  assert.equal(b.summonCost(1,"formiga_orbital"),0);
 }
 console.log("PASS discount once per team per turn, free supporter, 5-cost champion, resets and hidden from opponent");
+
+{
+ const deckIds=deck.champions.map(id=>id==="tharox"?"node_sparckina_07":id);
+ const match=new GameMatch({cardBattle:{catalog}}),b=match.cardBattle;
+ b.setDeck(1,deckIds,"node_sparckina_07");b.setDeck(2,deckIds,"ronan");
+ const node=b.summon(1,"node_sparckina_07",{opening:true}),enemy=b.summon(2,"ronan",{opening:true});
+ match.startCombat();const r=new TurnResolver(match,{});
+ const action=(skillKey,targetIds)=>({userId:node.id,skillKey,targetIds,turn:1,momentumCost:0});
+ const run=(skillKey,targetIds)=>r.executeSkillAction(action(skillKey,targetIds),new Map(),r.createBaseContext({sourceId:node.id}));
+ assert.equal(run("radiant_burst",{enemy:enemy.id}).reason,"insufficient_energy");
+ node.runtime.cardEnergy=2;
+ const beforeSpeed=node.Speed,beforeEvasion=node.Evasion;
+ assert(run("radiant_rush",{self:node.id}).executed);
+ assert(node.Speed>=beforeSpeed+10);assert(node.Evasion>beforeEvasion);
+ assert(run("claim",{}).executed);
+ assert(node.runtime.groundingCycleUntilTurn>1);
+ node.runtime.cardEnergy=4;enemy.Evasion=0;
+ assert(run("radiant_burst",{enemy:enemy.id}).executed);
+ assert.equal(node.runtime.cardEnergy,4);
+ assert(enemy.hasStatusEffect("paralyzed")||!enemy.alive);
+}
+console.log("PASS Node Energy requirements, Rush permanent buffs, CLAIM charge and Radiant Burst paralysis");

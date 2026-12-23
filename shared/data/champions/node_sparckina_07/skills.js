@@ -1,3 +1,4 @@
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { effectConnected } from "../../../engine/combat/effectApplication.js";
 import { formatChampionName } from "../../../ui/formatters.js";
@@ -11,6 +12,7 @@ const nodeSparckina07Skills = [
 
   {
     key: "sparkling_slash",
+    energyCost: 1,
     name: "Sparkling Slash",
     bf: 70,
     contact: true,
@@ -42,6 +44,7 @@ const nodeSparckina07Skills = [
 
   {
     key: "radiant_rush",
+    energyCost: 2,
     name: "Radiant Rush",
     speedBuff: 10,
     evasionPercent: 10, // Evasion gain, as a percentage of Speed
@@ -86,6 +89,7 @@ const nodeSparckina07Skills = [
   {
     // Ultimate
     key: "radiant_burst",
+    energyCost: 4,
     name: "Radiant Burst",
     bf: 135,
     paralyzeDuration: 2,
@@ -96,7 +100,6 @@ const nodeSparckina07Skills = [
     element: "lightning",
 
     isUltimate: true,
-    momentumCost: 55,
 
     description() {
       return {
@@ -128,4 +131,9 @@ const nodeSparckina07Skills = [
   },
 ];
 
+applyDescriptionParts(nodeSparckina07Skills,{
+  sparkling_slash:{mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack to the chosen enemy.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque ao inimigo escolhido.`};}},
+  radiant_rush:{mechanics(){return {en:`Permanently gains +${this.speedBuff} Speed, then gains permanent Evasion equal to ${this.evasionPercent}% of its increased Speed.`,pt:`Recebe +${this.speedBuff} de Velocidade permanentemente, depois recebe Esquiva permanente igual a ${this.evasionPercent}% de sua Velocidade já aumentada.`};}},
+  radiant_burst:{mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack. On connection, applies Paralyzed for ${this.paralyzeDuration} turns.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos.`};}}
+});
 export default nodeSparckina07Skills;

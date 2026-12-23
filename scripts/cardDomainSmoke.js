@@ -18,3 +18,8 @@ const oldStarter=["kai","ralia","tharox","vael","voltexz","akane","zophirox","ro
 assert(!validateCardDeck(oldStarter,catalog,"ronan").ok);
 assert.equal(checkCardDomains(oldStarter,catalog,"ronan").incompatible.length,4);
 console.log("PASS two-domain cap, mono/multi-domain and neutral Leaders, neutral and shared-domain cards, original prebuilt now illegal");
+
+assert(validateCardDeck(starter.champions,catalog,starter.leaderId,starter.domains).ok);
+assert.equal(starter.champions.length,15);
+assert.deepEqual(starter.domains,["furia","tormenta"]);
+console.log("PASS new Primeira Legião prebuilt legal and contains fifteen cards");

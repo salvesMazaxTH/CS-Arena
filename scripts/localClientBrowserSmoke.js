@@ -69,7 +69,7 @@ try {
  // Collection and deck editor work offline and the chosen Leader persists on reload.
  await page.locator(".hub-team-card").first().click();
  await page.getByText("Montar deck",{exact:true}).click();
- await page.waitForFunction(()=>document.querySelectorAll(".card-editor-catalog img").length===15&&Array.from(document.querySelectorAll(".card-editor-catalog img")).every(i=>i.complete&&i.naturalWidth>0));
+ await page.waitForFunction(()=>document.querySelectorAll(".card-editor-catalog img").length>=15&&Array.from(document.querySelectorAll(".card-editor-catalog img")).every(i=>i.complete&&i.naturalWidth>0));
  await page.locator(".card-editor-leader select").selectOption("voltexz");
  await page.locator(".card-deck-editor [data-save]").click();
  await page.reload();
