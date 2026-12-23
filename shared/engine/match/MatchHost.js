@@ -2,7 +2,7 @@
 // presentation protocol, not a dependency on Socket.IO. The caller supplies
 // a transport, optional server-only cosmetics and optional match analytics.
 import { GameMatch } from "../../engine/match/GameMatch.js";
-import { CARD_BATTLE, cardKind, currentEnergy, validateCardDeck } from "../../engine/match/CardBattleState.js";
+import { CARD_BATTLE, cardKind, currentEnergy, validateCardDeck, ROTATION_ACTION_KEY, ROTATION_PRIORITY, rotationCandidatesFromView } from "../../engine/match/CardBattleState.js";
 import { makeCardArenaCatalog } from "../../data/cardArenaCatalog.js";
 import { Player } from "../../engine/match/Player.js";
 import { STAR_SCORE_THRESHOLD } from "../../engine/match/matchRules.js";
@@ -92,7 +92,7 @@ function getLineupSummonAvailability(team) {
   if(match.cardBattle){
     const b=match.cardBattle,s=b.seats[team-1];
     const allowed=s&&b.turn>0&&match.combat.phase==="planning"&&!match.combat.gameEnded&&b.living(team).length<4;
-    const champions=allowed?s.hand.filter(id=>["champion","supporter"].includes(cardKind(b.catalog[id]))&&b.momentum[team-1]>=b.summonCost(team,id)):[];
+    const champions=allowed?s.hand.filter(id=>["champion","supporter"].includes(cardKind(b.catalog[id]))&&id!==s.rotation?.cardId&&b.availableMomentum(team)>=b.summonCost(team,id)):[];
     return {canSummon:champions.length>0,champions};
   }
   if (
@@ -705,6 +705,19 @@ function handleEndTurn() {
 
   for (const result of actionResults) {
     if (result.executed) {
+      if(result.rotation){
+        const {outgoing,incoming}=result.rotation;
+        // Show the retreat while the departing portrait is still present,
+        // then remove it without a death animation before drawing its replacement.
+        const snapshot=result.context._intermediateSnapshot;
+        result.context._intermediateSnapshot=null;
+        emitCombatEnvelopesFromContext({user:null,skill:result.skill,context:result.context,log:logsOrNull(result.results)});
+        result.context._intermediateSnapshot=snapshot;
+        io.emit("championRemoved",{championId:outgoing.id,leavesNoDeath:true});
+        if(snapshot)emitCombatAction({state:snapshot});
+        flushFieldArrivals(new Set([incoming.id]));
+        continue;
+      }
       emitCombatEnvelopesFromContext({
         user: result.user,
         skill: result.skill,
@@ -1218,6 +1231,7 @@ function cancelTeamPendingActions(playerSlot) {
     if (champ.team !== playerTeam) continue;
 
     // Revert state.
+    if(action.skillKey===ROTATION_ACTION_KEY)match.cardBattle?.cancelRotation(playerTeam,champ.id);
     champ.hasActedThisTurn = false;
 
     if (action.momentumCost > 0) {
@@ -1353,10 +1367,27 @@ function summonForSlot(playerSlot, championKey, reply) {
   );
 }
 
+/** Reserve a private selection; resolve it only at priority +6. */
+function queueRotation(playerSlot,userId,cardId,reply){
+  const player=match.players[playerSlot],unit=match.combat.activeChampions.get(userId),battle=match.cardBattle;
+  if(!battle||!player||!unit||unit.team!==player.team||match.combat.phase!=="planning"||match.combat.playersReadyToEndTurn.has(playerSlot)||match.isGameEnded())return reply.emit("rotationRejected",{pt:"Revezamento indisponível.",en:"Rotation unavailable."});
+  if(match.combat.pendingActions.some(a=>a.userId===userId))return reply.emit("rotationRejected",{pt:"Este combatente já escolheu uma ação.",en:"This combatant has already chosen an action."});
+  if(!validateActionIntent(unit,null,reply))return;
+  try{battle.reserveRotation(player.team,userId,cardId);}
+  catch(error){return reply.emit("rotationRejected",{pt:error.message,en:error.message});}
+  const action=new Action({userId,skillKey:ROTATION_ACTION_KEY,targetIds:{}});
+  action.turn=match.getCurrentTurn();action.priority=ROTATION_PRIORITY;action.type="rotation";action.momentumCost=0;
+  match.enqueueAction(action);
+  broadcastGameState();
+  reply.emit("rotationQueued",{userId,cardId});
+  return true;
+}
+
 /** Queues one action for a slot's champion; failures go back through `reply`. */
 function enqueuePlayerAction(playerSlot, { userId, skillKey, targetIds }, reply) {
   const player = match.players[playerSlot];
   const user = match.combat.activeChampions.get(userId);
+  if(match.combat.pendingActions.some(a=>a.userId===userId&&a.skillKey===ROTATION_ACTION_KEY))return reply.emit("actionFailed",{pt:"Revezamento já preparado.",en:"Rotation already queued."});
 
   if (skillKey === CLAIM_ACTION_KEY) {
     if (!player || !user || user.team !== player.team) {
@@ -1557,7 +1588,16 @@ function runBotTurn(session) {
   if(match.cardBattle){
     const b=match.cardBattle,candidates=getLineupSummonAvailability(team).champions;
     if(candidates.length&&b.living(team).length<3)summonForSlot(session.slot,candidates[0],botReply);
+    const wounded=b.living(team).filter(u=>u.HP/u.maxHP<=0.30&&currentEnergy(u)<=1&&!SpawnProtection.isActive(u)).sort((a,b)=>a.HP-b.HP);
+    let rotating=null;
+    if(b.living(team).length>=3){
+      for(const unit of wounded){
+        const choices=rotationCandidatesFromView(b.view(team),team,unit.id,b.catalog).sort((a,c)=>(b.catalog[c].HP??0)-(b.catalog[a].HP??0));
+        if(choices.length&&queueRotation(session.slot,unit.id,choices[0],botReply)){rotating=unit.id;break;}
+      }
+    }
     for(const unit of b.living(team)){
+      if(unit.id===rotating)continue;
       if(currentEnergy(unit)<3&&b.momentum[team-1]>=15){try{b.attachEnergy(team,unit.id);}catch{}}
       // Energy can be attached to a protected arrival, but it cannot act yet.
       if(SpawnProtection.isActive(unit))continue;
@@ -2216,6 +2256,9 @@ io.on("connection", (socket) => {
     try{match.cardBattle.playConversion(player.team,cardId,discardId,targetId);broadcastGameState();}
     catch(e){socket.emit("actionFailed",{pt:e.message,en:e.message});}
   });
+  socket.on("prepareCardRotation",({userId,cardId}={})=>{
+    queueRotation(match.getSlotBySocket(socket.id),userId,cardId,socket);
+  });
   socket.on("prepareCardEnergy",({userId}={})=>{
     const slot=match.getSlotBySocket(socket.id),player=match.getPlayer(slot);
     if(!match.cardBattle||!player||match.combat.playersReadyToEndTurn.has(slot))return;
@@ -2224,7 +2267,7 @@ io.on("connection", (socket) => {
   });
   socket.on("requestSkillUse", ({ userId, skillKey, targetId }) => {
     const user = match.combat.activeChampions.get(userId);
-    if (!user) return socket.emit("skillDenied", { en: "Not allowed.", pt: "Não permitido." });
+    if (!user || match.combat.pendingActions.some(a=>a.userId===userId&&a.skillKey===ROTATION_ACTION_KEY)) return socket.emit("skillDenied", { en: "Not allowed.", pt: "Não permitido." });
 
     if (skillKey === CLAIM_ACTION_KEY) {
       if (!validateActionIntent(user, null, socket)) return;
@@ -2269,6 +2312,7 @@ io.on("connection", (socket) => {
     cancelTeamPendingActions(playerSlot);
 
     socket.emit("actionsCanceled");
+    if(match.cardBattle)broadcastGameState();
   });
 
   // =============================

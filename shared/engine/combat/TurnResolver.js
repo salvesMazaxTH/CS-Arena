@@ -3,7 +3,7 @@ import { getHardCCActionDenial } from "../../core/championStatus.js";
 import { emitCombatEvent } from "./combatEvents.js";
 import { SpawnProtection } from "./spawnProtection.js";
 import { Nothingness } from "./nothingness.js";
-import { energyCost, currentEnergy } from "../match/CardBattleState.js";
+import { energyCost, currentEnergy, ROTATION_ACTION_KEY, ROTATION_PRIORITY } from "../match/CardBattleState.js";
 import { CLAIM_ACTION_KEY, CARD_CLAIM_PRIORITY, getClaimPoints } from "./claim.js";
 import { snapshotChampions } from "./snapshotChampions.js";
 import { TargetFilter } from "./targetFilter.js";
@@ -112,6 +112,7 @@ export class TurnResolver {
         // The Momentum is only spent inside executeSkillAction, so an actor who
         // left the field before its turn came up has nothing to refund.
         const gone = this.combat.getChampion(action.userId);
+        if(action.skillKey===ROTATION_ACTION_KEY&&gone)this.match.cardBattle?.cancelRotation(gone.team,action.userId);
         actionResults.push({
           executed: false,
           reason: "inactive",
@@ -138,6 +139,7 @@ export class TurnResolver {
 
       const result = this.executeSkillAction(action, turnExecutionMap, context);
 
+      if(action.skillKey===ROTATION_ACTION_KEY&&!result.executed)this.match.cardBattle?.cancelRotation(user.team,user.id);
       const scorePayload = this.applyScoreResults(result?.results);
       if (scorePayload) result.scorePayload = scorePayload;
 
@@ -348,6 +350,16 @@ export class TurnResolver {
         user,
         action,
       };
+    }
+
+    if(action.skillKey===ROTATION_ACTION_KEY&&this.match.cardBattle){
+      const rotation=this.match.cardBattle.resolveRotation(user.team,user.id);
+      if(!rotation){return {executed:false,reason:"rotation_unavailable",user,action,logMessage:{en:"Rotation failed; no card or Momentum spent.",pt:"Revezamento indisponível; nenhuma carta ou Momentum gasto."}};}
+      const skill={key:ROTATION_ACTION_KEY,name:"Revezamento",priority:ROTATION_PRIORITY};
+      const message={en:`${formatChampionName(user)} retreated to the bottom of the deck. ${formatChampionName(rotation.incoming)} enters the field.`,pt:`${formatChampionName(user)} recuou para o fundo do baralho. ${formatChampionName(rotation.incoming)} entra em campo.`};
+      context.registerDialog({message,sourceId:user.id,targetId:null});
+      context._intermediateSnapshot=snapshotChampions(this.combat.activeChampions);
+      return {executed:true,user,skill,context,action,rotation,results:[{log:message}]};
     }
 
     if (action?.skillKey === CLAIM_ACTION_KEY) {
@@ -1033,6 +1045,26 @@ export class TurnResolver {
 
     const isUnavailable = (c) => !c || !c.alive || SpawnProtection.isActive(c);
 
+    // A planned target that rotated out is not a nullified attack. Re-evaluate
+    // legal candidates at execution time, rather than picking during planning.
+    const rotatedOut=this.match.cardBattle?.rotatedOut;
+    const redirectedRoles=[];
+    if(rotatedOut&&action?.targetIds){
+      const redirected={...action.targetIds};
+      for(const [role,id] of Object.entries(redirected)){
+        const team=rotatedOut.get(id);
+        if(!team)continue;
+        const spec=TargetFilter.specForRole(Array.isArray(skill.targetSpec)?skill.targetSpec:[],role);
+        if(!spec)continue;
+        const otherIds=new Set(Object.entries(redirected).filter(([key])=>key!==role).map(([,value])=>value));
+        const replacement=[...this.combat.activeChampions.values()].filter(c=>c.team===team&&TargetFilter.accepts(spec,user,c)&&(!spec.unique||!otherIds.has(c.id))&&(!skill.otherAllyOnly||c.id!==user.id))
+          .sort((a,b)=>a.HP-b.HP||a.HP/Math.max(1,a.maxHP)-b.HP/Math.max(1,b.maxHP)||(a.combatSlot??0)-(b.combatSlot??0))[0];
+        if(!replacement)continue;
+        redirected[role]=replacement.id;
+        redirectedRoles.push({role,id});
+      }
+      action={...action,targetIds:redirected};
+    }
     const taunted = this._resolveTauntTargets(
       user,
       skill,
@@ -1044,6 +1076,13 @@ export class TurnResolver {
       taunted ?? this._resolveAoETargets(user, skill, isUnavailable);
     const targets =
       forced ?? this._resolveDirectTargets(user, skill, action, isUnavailable);
+
+    for(const {role,id} of redirectedRoles){
+      const replacement=targets?.[role];if(!replacement)continue;
+      const old=this.combat.getChampion(id);
+      const oldName=old?formatChampionName(old):"O alvo escolhido";
+      context.registerDialog({message:{pt:`${oldName} não pôde ser alcançado; a ação caiu em ${formatChampionName(replacement)}.`,en:`${old?formatChampionName(old):"The chosen target"} could not be reached; the action fell to ${formatChampionName(replacement)}.`},sourceId:user.id,targetId:replacement.id});
+    }
 
     // The target was aimed only when the player picked it this turn: a direct
     // resolution (not taunt-forced, not area) with a non-self role. Blind and

@@ -1,8 +1,12 @@
+import { SpawnProtection } from "../combat/spawnProtection.js";
 import basicStrike from "../../data/champions/generic/basicStrike.js";
 import basicShot from "../../data/champions/generic/basicShot.js";
 import totalBlock from "../../data/champions/generic/totalBlock.js";
 
 /** Rules of the new 15-card arena. Independent of the old fixed-lineup mode. */
+export const ROTATION_ACTION_KEY = "card_rotation";
+export const ROTATION_PRIORITY = 6;
+
 export const CARD_BATTLE = Object.freeze({
   DECK_SIZE: 15,
   MIN_SUPPORT_OR_TACTICS: 5,
@@ -66,7 +70,7 @@ export function canPrepareCardEnergyFromView(view, team, unitId) {
 }
 export function canPlayCardFromView(view, team, id, catalog, {opening=false}={}) {
   const own=view?.teams?.find(t=>t.team===team), card=catalog?.[id];
-  if (!own?.hand?.includes(id) || !cardAvailable(card) || view.fatigue) return false;
+  if (!own?.hand?.includes(id) || own.rotation?.cardId===id || !cardAvailable(card) || view.fatigue) return false;
   const kind=cardKind(card);
   if (opening) return kind!=="tactic" && !own.openingPlayed && own.field.length<(view.fieldCap??CARD_BATTLE.FIELD_CAP);
   if (view.turn<=0 || !own.openingPlayed) return false;
@@ -75,8 +79,16 @@ export function canPlayCardFromView(view, team, id, catalog, {opening=false}={})
   if(kind==="champion"||kind==="supporter") return own.field.length<(view.fieldCap??CARD_BATTLE.FIELD_CAP);
   if(card.subtype==="emblem") return own.activeEmblem!==id;
   // The conversion handler requires one OTHER card and any living ally.
-  return id==="conversao_de_reserva" && own.hand.some(other=>canDiscardCardForTactic(own.hand,id,other)) && own.field.length>0;
+  return id==="conversao_de_reserva" && own.hand.some(other=>other!==own.rotation?.cardId&&canDiscardCardForTactic(own.hand,id,other)) && own.field.length>0;
 }
+export function rotationCandidatesFromView(view, team, userId, catalog) {
+  const own=view?.teams?.find(t=>t.team===team);
+  if(!own || !view.turn || view.fatigue || own.rotation || own.rotationUsed || !own.field.some(u=>u.id===userId&&u.rotationEligible))return [];
+  if(!own.field.some(u=>u.id!==userId&&!u.protected))return [];
+  return (own.hand??[]).filter(id=>cardAvailable(catalog[id])&&["champion","supporter"].includes(cardKind(catalog[id]))&&
+    (view.momentum?.[team-1]??-1)>=cardPlayCost(catalog[id],{discountAvailable:own.summonDiscountAvailable}));
+}
+
 export function hasLegalCardPlanningOption(view, team, catalog) {
   const own=view?.teams?.find(t=>t.team===team);
   return Boolean(own && (own.field.some(unit=>canPrepareCardEnergyFromView(view,team,unit.id)) ||
@@ -192,6 +204,7 @@ export class CardBattleState {
     this.momentum=[0,0];
     this.turn=0;
     this.fatigueResult=null;
+    this.rotatedOut=new Map();
   }
   setDeck(team, ids, leaderId, domains=null) {
     const slot=validTeam(team);
@@ -199,7 +212,7 @@ export class CardBattleState {
     const validation=validateCardDeck(ids,this.catalog,leaderId,domains);
     if (!validation.ok) throw new Error(validation.errors.join(" "));
     const shuffled=openingDeck(ids,this.catalog,leaderId,this.rng,validation.domains);
-    this.seats[slot]={...shuffled,leaderId,domains:validation.domains,openingPlayed:false,summonDiscountTurn:0,discard:[],activeEmblem:null};
+    this.seats[slot]={...shuffled,leaderId,domains:validation.domains,openingPlayed:false,summonDiscountTurn:0,rotation:null,rotationUsedTurn:0,discard:[],activeEmblem:null};
     return this.view(team);
   }
   get ready() { return this.seats.every(Boolean); }
@@ -222,7 +235,9 @@ export class CardBattleState {
   beginTurn(turn) {
     if (!this.ready || this.fatigueResult || this.combat.gameEnded || !this.seats.every(s=>s.openingPlayed)) return false;
     if (!Number.isInteger(turn) || turn!==this.turn+1) return false;
+    for(const team of [1,2]){const pending=this.seat(team).rotation;if(pending)this.cancelRotation(team,pending.userId);}
     this.turn=turn;
+    this.rotatedOut.clear();
     for (const team of [1,2]) {
       this.changeMomentum(team,momentumGain(turn));
       this.draw(team); // one draw at each start, including turn 1, after the free opening deployment
@@ -235,8 +250,9 @@ export class CardBattleState {
     this.momentum[slot]=Math.max(0,Math.min(CARD_BATTLE.MOMENTUM_CAP,before+amount));
     return this.momentum[slot]-before;
   }
+  availableMomentum(team) { return Math.max(0,this.momentum[validTeam(team)]-(this.seats[validTeam(team)]?.rotation?.cost??0)); }
   spendMomentum(team, amount) {
-    if (!Number.isInteger(amount)||amount<0||this.momentum[validTeam(team)]<amount) return false;
+    if (!Number.isInteger(amount)||amount<0||this.availableMomentum(team)<amount) return false;
     this.changeMomentum(team,-amount);
     return true;
   }
@@ -263,7 +279,7 @@ export class CardBattleState {
     return [...this.combat.activeChampions.values()].filter(unit=>unit.team===team&&unit.alive);
   }
   summonDiscountAvailable(team) {
-    return this.turn>0&&this.seat(team).summonDiscountTurn!==this.turn;
+    return this.turn>0&&this.seat(team).summonDiscountTurn!==this.turn&&!this.seat(team).rotation?.discount;
   }
   summonCost(team,id,{opening=false}={}) {
     return cardPlayCost(this.catalog[id],{opening,discountAvailable:this.summonDiscountAvailable(team)});
@@ -271,7 +287,7 @@ export class CardBattleState {
   summon(team,id,{opening=false,combatSlot=null}={}) {
     this.#requirePlanning();
     const s=this.seat(team), index=s.hand.indexOf(id), card=this.catalog[id], kind=cardKind(card);
-    if (index<0 || !cardAvailable(card) || !["champion","supporter"].includes(kind)) throw new Error("Combatente não está na sua mão.");
+    if (index<0 || s.rotation?.cardId===id || !cardAvailable(card) || !["champion","supporter"].includes(kind)) throw new Error("Combatente não está na sua mão.");
     if (opening !== !s.openingPlayed || (opening && this.turn!==0) || (!opening && this.turn===0))
       throw new Error("Invocação fora da fase de entrada inicial.");
     if (this.living(team).length>=CARD_BATTLE.FIELD_CAP) throw new Error("Campo cheio (4 combatentes).");
@@ -283,7 +299,7 @@ export class CardBattleState {
     try {
       unit=this.combat.spawnChampion({
         championKey:id,team,combatSlot,asEntityType:kind==="supporter"?"minion":"champion",
-        spawnProtection:!opening,runtime:{cardBattle:true,cardEnergy:0},
+        spawnProtection:!opening,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:id},
       });
     } catch(error) {
       s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw error;
@@ -292,6 +308,51 @@ export class CardBattleState {
     if(!opening)s.summonDiscountTurn=this.turn;
     s.openingPlayed=true;
     return unit;
+  }
+  reserveRotation(team,userId,cardId) {
+    this.#requirePlanning();
+    const seat=this.seat(team),unit=this.combat.activeChampions.get(userId),card=this.catalog[cardId];
+    if(!this.turn||seat.rotation||seat.rotationUsedTurn===this.turn||this.combat.pendingActions.some(a=>a.userId===userId)||!unit?.alive||unit.team!==team||!unit.runtime?.deckCard||SpawnProtection.isActive(unit)||unit.hasActedThisTurn)throw new Error("Revezamento indisponível.");
+    if(!this.living(team).some(c=>c.id!==userId&&!SpawnProtection.isActive(c)))throw new Error("O último combatente disponível não pode revezar.");
+    if(!cardAvailable(card)||!["champion","supporter"].includes(cardKind(card))||!seat.hand.includes(cardId))throw new Error("Escolha um combatente da sua mão.");
+    const discount=this.summonDiscountAvailable(team),cost=this.summonCost(team,cardId);
+    if(this.availableMomentum(team)<cost)throw new Error("Momentum insuficiente.");
+    seat.rotation={userId,cardId,discount,cost,turn:this.turn};
+    return seat.rotation;
+  }
+  cancelRotation(team,userId) {
+    const seat=this.seat(team),r=seat.rotation;
+    if(!r||r.userId!==userId)return false;
+    seat.rotation=null;
+    // If a later normal invocation paid full price because the discount was
+    // reserved here, restore exactly its first-invocation discount on cancel.
+    if(r.discount&&seat.summonDiscountTurn===this.turn)this.changeMomentum(team,CARD_BATTLE.FIRST_SUMMON_DISCOUNT);
+    return true;
+  }
+  resolveRotation(team,userId) {
+    const seat=this.seat(team),r=seat.rotation,unit=this.combat.activeChampions.get(userId);
+    if(!r||r.userId!==userId||r.turn!==this.turn)return null;
+    if(!unit?.alive||unit.team!==team||!this.living(team).some(c=>c.id!==userId&&!SpawnProtection.isActive(c))||!seat.hand.includes(r.cardId)||this.momentum[team-1]<r.cost){this.cancelRotation(team,userId);return null;}
+    const index=seat.hand.indexOf(r.cardId),kind=cardKind(this.catalog[r.cardId]);
+    const slot=unit.combatSlot;
+    // Swap out without death hooks or kill points; only the card identity is
+    // recycled. A later summon creates an entirely fresh instance.
+    const originalCardId=unit.runtime.deckCardId??unit.championKey;
+    this.combat.swapOut(unit.id);
+    seat.hand.splice(index,1);
+    // Pay before the arrival hooks so ramp effects see the real pool.
+    this.changeMomentum(team,-r.cost);
+    let incoming;
+    try{incoming=this.combat.spawnChampion({championKey:r.cardId,team,combatSlot:slot,asEntityType:kind==="supporter"?"minion":"champion",spawnProtection:true,runtime:{cardBattle:true,cardEnergy:0,deckCard:true,deckCardId:r.cardId}});}catch(error){console.error("Rotation spawn failed",error);}
+    if(!incoming){this.combat.restoreInactive(unit.id);seat.hand.splice(index,0,r.cardId);this.changeMomentum(team,r.cost);this.cancelRotation(team,userId);return null;}
+    unit.runtime.cardEnergy=0;
+    unit.runtime.recycledCard=true;
+    seat.deck.push(originalCardId);
+    seat.rotation=null;
+    seat.rotationUsedTurn=this.turn;
+    seat.summonDiscountTurn=this.turn;
+    this.rotatedOut.set(unit.id,team);
+    return {outgoing:unit,incoming,cost:r.cost};
   }
   attachEnergy(team,unitId) {
     this.#requirePlanning();
@@ -327,7 +388,7 @@ export class CardBattleState {
     if(!this.turn)throw new Error("Aguarde o primeiro turno.");
     const seat=this.seat(team),card=this.catalog[id],unit=this.combat.activeChampions.get(targetId);
     if(id!=="conversao_de_reserva"||!seat.hand.includes(id)||cardKind(card)!=="tactic")throw new Error("Tática inválida.");
-    if(!canDiscardCardForTactic(seat.hand,id,discardId))throw new Error("Escolha outra carta da mão para descartar.");
+    if(seat.rotation?.cardId===discardId||!canDiscardCardForTactic(seat.hand,id,discardId))throw new Error("Escolha outra carta da mão para descartar.");
     if(!unit?.alive||unit.team!==team)throw new Error("Escolha um combatente aliado em campo.");
     if(!this.spendMomentum(team,card.cost))throw new Error("Momentum insuficiente.");
     // Remove one played copy, then one discarded copy; equal IDs are valid
@@ -365,14 +426,14 @@ export class CardBattleState {
   }
   view(viewerTeam) {
     return {
-      turn:this.turn,momentum:[...this.momentum],momentumCap:CARD_BATTLE.MOMENTUM_CAP,
+      turn:this.turn,momentum:this.momentum.map((value,index)=>viewerTeam===index+1&&this.seats[index]?this.availableMomentum(viewerTeam):value),momentumCap:CARD_BATTLE.MOMENTUM_CAP,
       fieldCap:CARD_BATTLE.FIELD_CAP,
       teams:[1,2].map(team=>{
         const s=this.seats[team-1];
         return {team,deckCount:s?.deck.length??0,handCount:s?.hand.length??0,
           openingPlayed:s?.openingPlayed??false,activeEmblem:s?.activeEmblem??null,
-          ...(viewerTeam===team?{hand:[...(s?.hand??[])],leaderId:s?.leaderId??null,summonDiscountAvailable:!!s&&this.turn>0&&s.summonDiscountTurn!==this.turn}:{}),
-          field:this.living(team).map(unit=>({id:unit.id,cardId:unit.championKey,name:unit.name,energy:currentEnergy(unit),energyPreparedThisTurn:unit.runtime?.energyPreparedTurn===this.turn}))};
+          ...(viewerTeam===team?{hand:[...(s?.hand??[])],leaderId:s?.leaderId??null,summonDiscountAvailable:!!s&&this.summonDiscountAvailable(team),rotation:s?.rotation?{...s.rotation}:null,rotationUsed:s?.rotationUsedTurn===this.turn}:{}),
+          field:this.living(team).map(unit=>({id:unit.id,cardId:unit.championKey,name:unit.name,energy:currentEnergy(unit),energyPreparedThisTurn:unit.runtime?.energyPreparedTurn===this.turn,...(viewerTeam===team?{protected:SpawnProtection.isActive(unit),rotationEligible:!!unit.runtime?.deckCard&&!SpawnProtection.isActive(unit)&&!unit.hasActedThisTurn&&!this.combat.pendingActions.some(a=>a.userId===unit.id)}:{})}))};
       }),
       fatigue:this.fatigueResult,
     };

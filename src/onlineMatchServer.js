@@ -7,7 +7,7 @@ import { makeCardArenaCatalog } from "../shared/data/cardArenaCatalog.js";
 import { getPlayerFromToken } from "./auth/verifyToken.js";
 
 const MATCH_EVENTS = new Set(["combatAnimationsFinished", "chooseFirstChampion", "summonFromLineup",
-  "playCardTactic", "prepareCardEnergy", "requestSkillUse", "requestUndoActions", "useSkill", "surrender", "endTurn"]);
+  "playCardTactic", "prepareCardEnergy", "prepareCardRotation", "requestSkillUse", "requestUndoActions", "useSkill", "surrender", "endTurn"]);
 const isPrivatePeer = (address = "") => /^(::1$|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(address.replace(/^::ffff:/, ""));
 const safeName = (value) => String(value ?? "").replace(/[<>&"'\x00-\x1f]/g,"").slice(0,20) || "Jogador";
 const noop = { emit(){} };

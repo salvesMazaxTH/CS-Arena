@@ -1,3 +1,4 @@
+import { ROTATION_ACTION_KEY, ROTATION_PRIORITY } from "../match/CardBattleState.js";
 import { CLAIM_ACTION_KEY, CARD_CLAIM_PRIORITY } from "./claim.js";
 
 export class Action {
@@ -18,6 +19,7 @@ export class Action {
   }
 
   getPriority(match) {
+    if (this.skillKey === ROTATION_ACTION_KEY && match.cardBattle) return ROTATION_PRIORITY;
     if (this.skillKey === CLAIM_ACTION_KEY && match.cardBattle) return CARD_CLAIM_PRIORITY;
     const skill = this.getSkill(match);
     return skill?.priority ?? 0;

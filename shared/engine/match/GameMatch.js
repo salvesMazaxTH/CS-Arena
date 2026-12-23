@@ -262,7 +262,7 @@ class CombatState {
    */
   restoreInactive(championId) {
     const champion = this.inactiveChampions.get(championId);
-    if (!champion) return null;
+    if (!champion || champion.runtime?.recycledCard) return null;
 
     this.inactiveChampions.delete(championId);
     this.activeChampions.set(championId, champion);
