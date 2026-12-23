@@ -19,8 +19,15 @@ export const cardArt=(key)=>championDB[key]?.portrait||"/assets/portraits/placeh
 const kindLabel=kind=>kind==="supporter"?"APOIADOR":kind==="tactic"?"TÁTICA":"CAMPEÃO";
 const domainNames={furia:"Fúria",fluxo:"Fluxo",natureza:"Natureza",montanha:"Montanha",tormenta:"Tormenta",trevas:"Trevas",devocao:"Devoção",neutra:"Neutro"};
 const domainColors={furia:["#cf4a20","#4a120a","#e0a862"],fluxo:["#2d7cc4","#0b2448","#c4dcec"],natureza:["#4a9a3c","#12301a","#c9d89a"],montanha:["#8a6b45","#2e2216","#d2bc94"],tormenta:["#9446f2","#1a0a4d","#c9a2f8"],trevas:["#34343a","#030304","#7c7c85"],devocao:["#fffaee","#b8a676","#e6c25a"],neutra:["#7b7a78","#1f1f20","#b49b72"]};
-const statDefs=[["HP","Vida","&#9829;"],["Attack","Ataque","&#9876;"],["Defense","Defesa","&#128737;&#65038;"],["Speed","Velocidade","&#10148;"]];
-const iconStats=c=>statDefs.map(([key,label,icon])=>'<span class="cardface-stat" title="'+label+'"><i>'+icon+'</i><b>'+escapeHtml(c[key]??0)+'</b></span>').join("");
+const statGlyphs={
+ HP:'<path d="M12 21C9 17.6 3 14.3 3 8.9A4.7 4.7 0 0 1 12 6.9a4.7 4.7 0 0 1 9 2c0 5.4-6 8.7-9 12.1Z" fill="currentColor"/>',
+ Attack:'<path d="m19.8 3-1.1 6.2-8.4 8.3-3.8-3.8 8.3-8.4L21 3Z" fill="currentColor"/><path d="m4.8 12.5 6.7 6.7M7.5 16.5l-4 4" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/>',
+ Defense:'<path d="M12 2.6 21 6v6.2c0 5.1-3.4 8.2-9 10-5.6-1.8-9-4.9-9-10V6Z" fill="currentColor"/><path d="M12 6.1v11.6" stroke="#17212a" stroke-width="2.1" stroke-linecap="round"/>',
+ Speed:'<path d="M4 5.5h5l6.5 6.5L9 18.5H4l6.5-6.5Z M12 5.5h5l6 6.5-6 6.5h-5l6.5-6.5Z" fill="currentColor"/>'
+};
+const statDefs=[["HP","Vida"],["Attack","Ataque"],["Defense","Defesa"],["Speed","Velocidade"]];
+const statIcon=key=>'<svg class="stat-glyph stat-glyph-'+key.toLowerCase()+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+statGlyphs[key]+'</svg>';
+const iconStats=c=>statDefs.map(([key,label])=>'<span class="cardface-stat" title="'+label+'" aria-label="'+label+' '+escapeHtml(c[key]??0)+'"><i>'+statIcon(key)+'</i><b>'+escapeHtml(c[key]??0)+'</b></span>').join("");
 const domainsFor=c=>(Array.isArray(c.domains)?c.domains:[]).map(x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase());
 export function cardMarkup(key,{cost=true,leader=false}={}){
  const c=championDB[key];if(!c)return "";
@@ -46,7 +53,7 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
    const cost=energyCost(skill),description=descriptionText(skill,data);
    return '<article class="card-inspect-skill"><header><strong>'+escapeHtml(skill.name||skill.key)+'</strong><span>'+(Number.isFinite(cost)?cost+' Energia':'Não adaptada')+'</span></header><p>'+escapeHtml(description||"Sem descrição cadastrada.")+'</p></article>';
  }).join(""):"";
- const statList=unit?statDefs.map(([key,label,icon])=>'<div><i>'+icon+'</i><span>'+label+'</span><b>'+escapeHtml(c[key]??0)+'</b></div>').join(""):"";
+ const statList=unit?statDefs.map(([key,label])=>'<div><i>'+statIcon(key)+'</i><span>'+label+'</span><b>'+escapeHtml(c[key]??0)+'</b></div>').join(""):"";
  const extras=unit?[["Evasão","Evasion"],["Crítico","Critical"],["Roubo de Vida","LifeSteal"]].filter(([,k])=>Number(c[k])!==0&&c[k]!=null).map(([label,k])=>'<span>'+label+' '+escapeHtml(c[k])+'%</span>').join(""):"";
  const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong><p>'+escapeHtml(descriptionText(c.passive,data)||"Nenhuma passiva.")+'</p></article>':"";
  const dialog=document.createElement("dialog");dialog.className="card-inspect-dialog";
