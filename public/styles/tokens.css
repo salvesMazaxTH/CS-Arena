@@ -116,6 +116,7 @@
      quick-stats 13000, skill/glossary 15000, emblem tooltip 20000. */
   --z-backdrop: 0;
   --z-stage: 10;
+  --z-combat-dialog: 20; /* above portrait status indicators (11), below the combat log drawer */
   --z-drawer: 40;
   --z-modal: 2000;
   --z-turn-transition: 2400;

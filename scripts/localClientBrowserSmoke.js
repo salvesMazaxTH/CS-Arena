@@ -70,6 +70,30 @@ try {
  assert((await page.locator(".card-inspect-dialog").innerText()).includes("Entra em campo com 1 de Energia."));
  await page.locator(".card-inspect-dialog [data-play]").click();
  await page.locator(".card-prepare").first().waitFor({timeout:20000});
+ // Exercise actual stage stacking with a buff overlapping the central dialog.
+ const layers=await page.evaluate(()=>{
+   const portrait=document.querySelector(".arena .champion .portrait"),dialog=document.querySelector("#combat-dialog");
+   const stage=document.querySelector("#match-stage"),badge=document.createElement("span");
+   badge.className="status-indicator status-indicator-buff";badge.textContent="↑";portrait.append(badge);
+   const originalClass=dialog.className,originalStyle=dialog.getAttribute("style");
+   try{
+     const b=badge.getBoundingClientRect(),s=stage.getBoundingClientRect();
+     dialog.classList.remove("hidden","active","leaving");
+     const x=(b.left+b.right)/2,y=(b.top+b.bottom)/2;
+     const normalPointer=getComputedStyle(dialog).pointerEvents;
+     dialog.style.left=((x-s.left)/s.width*100)+"%";
+     dialog.style.top=((y-s.top)/s.height*100)+"%";
+     // Temporarily enable hit testing to validate actual paint order.
+     dialog.style.pointerEvents="auto";
+     return {above:dialog.contains(document.elementFromPoint(x,y)),normalPointer};
+   }finally{
+     dialog.className=originalClass;
+     if(originalStyle===null)dialog.removeAttribute("style");else dialog.setAttribute("style",originalStyle);
+     badge.remove();
+   }
+ });
+ assert.deepEqual(layers,{above:true,normalPointer:"none"});
+ console.log("PASS central combat dialog paints above overlapping field buff indicators.");
  await page.locator(".card-prepare").first().click();
  await page.waitForFunction(()=>document.querySelector("#playerLineupBanner .card-pool b")?.textContent==="0");
  await page.locator("#skip-slot-btn").click();
