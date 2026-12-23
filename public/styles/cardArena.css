@@ -159,3 +159,50 @@
 .card-editor-domains small{grid-column:1/-1;color:#c8bda8}
 .card-editor-catalog .domain-incompatible{outline:2px solid #fc7a74;outline-offset:-2px}
 .card-deck-domain-error{font-size:12px;color:#ffa29c}
+
+/* Arcanexo action bar: compact universal actions preserve space for full names.
+   This canvas scales to the device, so reserve actual design-pixel tap targets,
+   not a font that collapses to tiny ellipses on phone landscape. */
+.card-arena-mode .action-bar-skills { gap:7px; min-width:0; align-items:stretch; }
+.card-arena-mode .action-bar-skill-btn {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-width:0; white-space:normal; overflow:visible; text-overflow:clip;
+  padding:6px 9px; min-height:56px; line-height:1.06;
+}
+.card-arena-mode .action-bar-skill-btn.action-compact { flex:0 0 88px; }
+.card-arena-mode .action-bar-skill-btn.action-claim {
+  flex-basis:106px; --claim-tip:13px; letter-spacing:0; padding:0 13px;
+}
+.card-arena-mode .action-bar-skill-btn.action-energy { flex-basis:96px; white-space:nowrap; }
+.card-arena-mode .action-bar-skill-btn.action-ult { flex-basis:113px; letter-spacing:.06em; }
+.card-arena-mode .action-bar-skill-btn.action-named { flex:1 1 0; min-width:0; }
+.card-arena-mode .action-bar-name {
+  flex:1 1 auto; min-width:0; overflow-wrap:anywhere; text-align:center;
+}
+.card-arena-mode .action-bar-key { font-size:1.17em; font-weight:800; }
+.card-arena-mode .action-bar-claim-points {
+  display:grid; place-items:center; min-width:1.1em; min-height:1.1em;
+  border:1px solid #c8aaff90; border-radius:4px; background:#2c174b;
+  font-size:.86em; font-variant-numeric:tabular-nums; padding:1px 3px;
+}
+.card-arena-mode .action-bar-cost {
+  flex:0 0 auto; display:grid; place-items:center;
+  border-left:1px solid #ffffff25; padding-left:6px; color:#abeef0;
+  font-size:.88em; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.card-arena-mode .action-ult .action-bar-cost { color:#fff1c5; }
+.card-arena-mode .action-bar-glyph {
+  display:block; width:34px; height:34px; color:#f4dba1; flex:none;
+  filter:drop-shadow(0 1px 1px #000);
+}
+.card-arena-mode [data-skill-key="basic_shot"] .action-bar-glyph { color:#b9e8fb; }
+.card-arena-mode [data-skill-key="total_block"] .action-bar-glyph { color:#b6d8f0; }
+@media (max-width:1000px) and (orientation:landscape) {
+  .card-arena-mode .action-bar-skills { gap:6px; }
+  .card-arena-mode .action-bar-skill-btn { font-size:25px; letter-spacing:.015em; padding:5px 8px; min-height:62px; }
+  .card-arena-mode .action-bar-glyph { width:42px; height:42px; }
+  .card-arena-mode .action-bar-skill-btn.action-compact { flex-basis:90px; }
+  .card-arena-mode .action-bar-skill-btn.action-claim { flex-basis:103px; --claim-tip:12px; letter-spacing:0; }
+  .card-arena-mode .action-bar-skill-btn.action-energy { flex-basis:99px; }
+  .card-arena-mode .action-bar-skill-btn.action-ult { flex-basis:126px; }
+}

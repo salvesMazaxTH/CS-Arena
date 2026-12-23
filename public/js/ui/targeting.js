@@ -177,61 +177,93 @@ export function createTargeting({
     return taunt?.taunterId ?? null;
   }
 
-  function createTargetSelectionOverlay(candidates, title) {
-    // Remove skill overlay if open (fixes mobile bug).
-    removeSkillOverlay && removeSkillOverlay();
-    return new Promise((resolve) => {
-      // If there are no candidates, avoid opening the empty selection UI.
-      if (!Array.isArray(candidates) || candidates.length === 0) {
-        resolve(undefined);
-        return;
+  // Card tactics have no acting champion. The caller passes the authoritative
+  // own-field IDs; the normal targeting picker reads the current combatants.
+  function selectCardAlly(fieldIds, team, {signal}={}) {
+    const allowed = new Set(fieldIds);
+    const candidates = [...getActiveChampions().values()]
+      .filter(c=>allowed.has(c.id)&&c.team===team&&c.alive!==false)
+      .sort((a,b)=>(a.combatSlot??0)-(b.combatSlot??0));
+    return createTargetSelectionOverlay(candidates,"Escolha um aliado — 2/2",{signal,variant:"conversion"});
+  }
+
+  function createTargetSelectionOverlay(candidates, title, options={}) {
+    removeSkillOverlay?.();
+    return selectTargetOverlay(candidates,title,options);
+  }
+
+  return { collectClientTargets, selectCardAlly };
+}
+
+let overlaySequence=0;
+/** Same target overlay for skills and choice-driven cards. No state mutations. */
+export function selectTargetOverlay(candidates,title,{signal,variant="",renderCandidate=null}={}) {
+  if(!Array.isArray(candidates)||!candidates.length)return Promise.resolve(undefined);
+  if(signal?.aborted)return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const overlay=document.createElement("div");
+    overlay.className="targetSelectionOverlay";
+    if(variant)overlay.classList.add("target-selection-"+variant);
+    overlay.setAttribute("role","dialog");
+    overlay.setAttribute("aria-modal","true");
+
+    const h2=document.createElement("h2");
+    h2.id="target-selection-heading-"+(++overlaySequence);
+    h2.textContent=title;
+    overlay.setAttribute("aria-labelledby",h2.id);
+    overlay.appendChild(h2);
+
+    const container=document.createElement("div");
+    container.classList.add("target-candidates");
+    overlay.appendChild(container);
+
+    const cancel=document.createElement("button");
+    cancel.type="button";
+    cancel.className="ui-btn ui-btn--ghost target-cancel";
+    cancel.textContent=variant?"Cancelar":"Cancel";
+    overlay.appendChild(cancel);
+    let done=false;
+    let observer;
+    function finish(selected){
+      if(done)return;
+      done=true;
+      document.removeEventListener("keydown",onKey,true);
+      signal?.removeEventListener("abort",onAbort);
+      observer?.disconnect();
+      overlay.classList.remove("active");
+      overlay.style.pointerEvents="none";
+      overlay.setAttribute("aria-hidden","true");
+      setTimeout(()=>overlay.remove(),200);
+      resolve(selected);
+    }
+    function onKey(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();finish(null);}}
+    function onAbort(){finish(null);}
+
+    for(const candidate of candidates){
+      const card=renderCandidate?.(candidate)??document.createElement("button");
+      card.type="button";
+      card.dataset.targetId=String(candidate.id);
+      if(!renderCandidate){
+        card.className="target-candidate";
+        const art=document.createElement("img");art.src=candidate.portrait;art.alt=candidate.name;
+        const name=document.createElement("h3");name.textContent=candidate.name;
+        const hp=document.createElement("p");hp.textContent="HP: "+candidate.HP+"/"+candidate.maxHP;
+        card.append(art,name,hp);
       }
-
-      const overlay = document.createElement("div");
-      overlay.classList.add("targetSelectionOverlay");
-
-      const h2 = document.createElement("h2");
-      h2.textContent = title;
-      overlay.appendChild(h2);
-
-      const container = document.createElement("div");
-      container.classList.add("target-candidates");
-
-      candidates.forEach((champion) => {
-        const card = document.createElement("div");
-        card.classList.add("target-candidate");
-        card.innerHTML = `
-        <img src="${champion.portrait}" alt="${champion.name}">
-        <h3>${champion.name}</h3>
-        <p>HP: ${champion.HP}/${champion.maxHP}</p>
-      `;
-        card.addEventListener("click", (e) => {
-          e.stopPropagation();
-          closeTargetOverlay(overlay);
-          resolve(champion);
-        });
-        container.appendChild(card);
-      });
-
-      overlay.appendChild(container);
-
-      // Click outside cancels the selection.
-      overlay.addEventListener("click", (e) => {
-        if (e.target === overlay) {
-          closeTargetOverlay(overlay);
-          resolve(null);
-        }
-      });
-
-      document.body.appendChild(overlay);
-      requestAnimationFrame(() => overlay.classList.add("active"));
-    });
-  }
-
-  function closeTargetOverlay(overlay) {
-    overlay.classList.remove("active");
-    setTimeout(() => overlay.remove(), 200);
-  }
-
-  return { collectClientTargets };
+      card.addEventListener("click",e=>{e.stopPropagation();finish(candidate);});
+      container.appendChild(card);
+    }
+    cancel.addEventListener("click",()=>finish(null));
+    overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
+    document.addEventListener("keydown",onKey,true);
+    signal?.addEventListener("abort",onAbort,{once:true});
+    const main=document.getElementById("main-content");
+    if(main?.classList.contains("visible")){
+      observer=new MutationObserver(()=>{if(!main.classList.contains("visible"))finish(null);});
+      observer.observe(main,{attributes:true,attributeFilter:["class"]});
+    }
+    document.body.appendChild(overlay);
+    requestAnimationFrame(()=>{if(!done)overlay.classList.add("active");});
+    if(signal?.aborted)finish(null);
+  });
 }

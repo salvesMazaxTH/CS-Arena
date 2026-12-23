@@ -3,6 +3,10 @@ import {makeCardArenaCatalog,cardArenaDecks} from "../shared/data/cardArenaCatal
 import {checkCardDomains,validateCardDeck,cardFitsDomains} from "../shared/engine/match/CardBattleState.js";
 const catalog=makeCardArenaCatalog(),starter=cardArenaDecks(catalog)[0];
 assert.deepEqual(catalog.formiga_orbital.domains,["tormenta"]);
+assert.deepEqual(catalog.conversao_de_reserva.domains,["trevas","tormenta"]);
+assert(cardFitsDomains(catalog.conversao_de_reserva,["trevas","natureza"]));
+assert(cardFitsDomains(catalog.conversao_de_reserva,["tormenta","furia"]));
+assert(!cardFitsDomains(catalog.conversao_de_reserva,["furia","natureza"]));
 const synthetic={f:{name:"Fúria",domains:["furia"]},t:{name:"Tormenta",domains:["tormenta"]},n:{name:"Natureza",domains:["natureza"]},ft:{name:"Misto",domains:["furia","tormenta"]},tn:{name:"Misto 2",domains:["tormenta","natureza"]},z:{name:"Neutra",domains:["neutra"]}};
 assert(checkCardDomains(["f","t","z","tn"],synthetic,"f",["furia","tormenta"]).ok);
 assert(!checkCardDomains(["f","t","n"],synthetic,"f",["furia","tormenta"]).ok);

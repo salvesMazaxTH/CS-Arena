@@ -110,6 +110,60 @@ try {
  });
  assert.deepEqual(layers,{above:true,normalPointer:"none"});
  console.log("PASS central combat dialog paints above overlapping field buff indicators.");
+ // The new compact action bar must retain complete skill names without
+ // horizontally overflowing, including a real scaled phone-landscape viewport.
+ const actionBar=page.locator(".action-bar");
+ const assertActionBar=async()=>{
+   const layout=await actionBar.evaluate(bar=>{
+     const row=bar.querySelector(".action-bar-skills"),r=row.getBoundingClientRect();
+     const buttons=[...row.querySelectorAll("button")];
+     return {
+       count:buttons.length,
+       bounds:buttons.every(b=>{const t=b.getBoundingClientRect();return t.left>=r.left-1&&t.right<=r.right+1&&t.height>0;}),
+       names:buttons.filter(b=>b.classList.contains("action-named")).map(b=>{
+         const n=b.querySelector(".action-bar-name");
+         return {label:n.textContent,visible:n.scrollWidth<=n.clientWidth+1,ellipsis:getComputedStyle(n).textOverflow==="ellipsis",cost:b.querySelector(".action-bar-cost").textContent};
+       }),
+       glyphs:buttons.filter(b=>b.classList.contains("action-basic")).map(b=>({key:b.dataset.skillKey,svg:!!b.querySelector("svg"),label:b.getAttribute("aria-label")})),
+       claim:row.querySelector(".action-claim .action-bar-key").textContent,
+       points:row.querySelector(".action-bar-claim-points").textContent,
+       ult:row.querySelector(".action-ult .action-bar-key").textContent,
+       ultimateLabel:row.querySelector(".action-ult").getAttribute("aria-label")
+     };
+   });
+   assert.equal(layout.count,7);assert(layout.bounds,JSON.stringify(layout));
+   assert.deepEqual(layout.names.map(x=>x.label),["Twin Lightnings","Static Shock"]);
+   assert(layout.names.every(x=>x.visible&&!x.ellipsis&&x.cost==="2⚡"),JSON.stringify(layout));
+   assert.deepEqual(layout.glyphs.map(x=>x.key).sort(),["basic_shot","total_block"]);
+   assert(layout.glyphs.every(x=>x.svg&&x.label));
+   assert.equal(layout.claim,"C");assert.equal(layout.points,"2");
+   assert.equal(layout.ult,"ULT");assert.match(layout.ultimateLabel,/Cataclysmic Discharge/);
+ };
+ await assertActionBar();
+ await page.setViewportSize({width:844,height:390});
+ await page.waitForTimeout(250);
+ await assertActionBar();
+ await actionBar.locator(".action-ult").hover();
+ await page.locator(".skill-hover-overlay.active .skill-overlay-title").waitFor();
+ assert.equal(await page.locator(".skill-hover-overlay.active .skill-overlay-title").innerText(),"Cataclysmic Discharge");
+ await page.mouse.move(0,0);
+ const basicShot=actionBar.locator('[data-skill-key="basic_shot"]');
+ await basicShot.dispatchEvent("pointerdown",{pointerType:"touch",clientX:20,clientY:20});
+ await page.waitForTimeout(500);
+ await page.locator(".skill-hover-overlay.active .skill-overlay-title").waitFor();
+ assert.match(await page.locator(".skill-hover-overlay.active .skill-overlay-title").innerText(),/Basic Shot/);
+ await basicShot.dispatchEvent("pointerup",{pointerType:"touch",clientX:20,clientY:20});
+ await basicShot.dispatchEvent("click",{bubbles:true,cancelable:true});
+ await page.waitForTimeout(300);
+ assert.equal(await page.locator(".targetSelectionOverlay.active").count(),0,"long press must not select a target");
+ assert(await actionBar.isVisible(),"long press did not use the skill");
+ await basicShot.dispatchEvent("mouseleave");
+ await page.locator(".skill-hover-overlay").waitFor({state:"detached"});
+ await page.setViewportSize({width:970,height:450});
+ await page.waitForTimeout(250);
+ console.log("PASS compact action bar: seven actions, complete names, icons, costs, CLAIM and ULT; hover and touch hold preserve full description.");
+
+
  await page.evaluate(()=>{window.__testHandCard=document.querySelector("#playerLineupChips .arena-cardface");});
  await page.locator(".card-prepare").first().click();
  await page.waitForFunction(()=>document.querySelector("#playerLineupBanner .card-pool b")?.textContent==="0");
@@ -117,7 +171,8 @@ try {
  assert.equal(await page.locator("#playerLineupChips .arena-cardface").first().evaluate(el=>getComputedStyle(el).flexBasis),"128px");
  console.log("PASS Momentum-only update retains card nodes and 10% larger hand.");
  await page.locator("#skip-slot-btn").click();
- // Advancing the last slot automatically confirms the turn in card mode.
+ // If any planning action is still legal, ending the turn is a manual choice.
+ if(await page.locator("#end-turn-btn").isVisible()&&await page.locator("#end-turn-btn").isEnabled())await page.locator("#end-turn-btn").click();
  await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=20,{},{timeout:55000});
  // Verify the hand stays in its rail without a frame and has physical overlap.
  const hand=page.locator("#playerLineupBanner .card-arena-hand");
@@ -163,6 +218,7 @@ try {
  console.log("PASS lunge hides status indicators on moving copy and restores original.");
  // Save enough team Momentum for a paid summon and an Energy attachment.
  await page.locator("#skip-slot-btn").click();
+ if(await page.locator("#end-turn-btn").isVisible()&&await page.locator("#end-turn-btn").isEnabled())await page.locator("#end-turn-btn").click();
  await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=35,{},{timeout:55000});
  const oldIds=await page.locator(".arena .team-1 .champion").evaluateAll(els=>els.map(x=>x.dataset.championId));
  const candidates=page.locator("#playerLineupChips button[data-playable=true]");

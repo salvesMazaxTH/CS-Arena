@@ -45,6 +45,33 @@ export function cardAvailable(card) {
   return TYPES.has(cardKind(card)) && card?.selectable !== false &&
     card?.unreleased !== true && card?.disabled !== true && card?.token !== true;
 }
+/** Public planning legality shared by card rail and the automatic turn gate.
+ * A field arrival is eligible for Energy even while it cannot take combat actions. */
+export function canPrepareCardEnergyFromView(view, team, unitId) {
+  if (!view || view.turn <= 0 || view.fatigue) return false;
+  const field=view.teams?.find(t=>t.team===team)?.field;
+  return (view.momentum?.[team-1]??-1)>=CARD_BATTLE.ENERGY_COST &&
+    !!field?.some(unit=>unit.id===unitId && !unit.energyPreparedThisTurn);
+}
+export function canPlayCardFromView(view, team, id, catalog, {opening=false}={}) {
+  const own=view?.teams?.find(t=>t.team===team), card=catalog?.[id];
+  if (!own?.hand?.includes(id) || !cardAvailable(card) || view.fatigue) return false;
+  const kind=cardKind(card);
+  if (opening) return kind!=="tactic" && !own.openingPlayed && own.field.length<(view.fieldCap??CARD_BATTLE.FIELD_CAP);
+  if (view.turn<=0 || !own.openingPlayed) return false;
+  const price=cardPlayCost(card,{discountAvailable:own.summonDiscountAvailable});
+  if ((view.momentum?.[team-1]??-1)<price) return false;
+  if(kind==="champion"||kind==="supporter") return own.field.length<(view.fieldCap??CARD_BATTLE.FIELD_CAP);
+  if(card.subtype==="emblem") return true;
+  // The conversion handler requires one OTHER card and any living ally.
+  return id==="conversao_de_reserva" && own.hand.some(other=>other!==id) && own.field.length>0;
+}
+export function hasLegalCardPlanningOption(view, team, catalog) {
+  const own=view?.teams?.find(t=>t.team===team);
+  return Boolean(own && (own.field.some(unit=>canPrepareCardEnergyFromView(view,team,unit.id)) ||
+    own.hand?.some(id=>canPlayCardFromView(view,team,id,catalog))));
+}
+
 export const CARD_DOMAINS = Object.freeze(["furia","fluxo","natureza","montanha","tormenta","trevas","devocao"]);
 export const CARD_DOMAIN_LABELS = Object.freeze({furia:"Fúria",fluxo:"Fluxo",natureza:"Natureza",montanha:"Montanha",tormenta:"Tormenta",trevas:"Trevas",devocao:"Devoção",neutra:"Neutra"});
 export function cardDomains(card) {

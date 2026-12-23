@@ -1454,3 +1454,52 @@
     animation-duration: 120ms;
   }
 }
+
+/* Card tactic choice uses the standard targeting scrim, but shows the actual
+   hand card faces (horizontal scroll is available for a very large hand). */
+.target-selection-discard,
+.target-selection-conversion {
+  gap: clamp(12px, 3vh, 24px);
+  padding: clamp(12px, 3vh, 24px) 20px;
+}
+.target-selection-discard h2,
+.target-selection-conversion h2 {
+  font-size: clamp(16px, 5vh, 28px);
+  letter-spacing: .12em;
+}
+.target-selection-discard .target-candidates {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: clamp(8px, 2vw, 18px);
+  max-width: 100%;
+  max-height: 65vh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px;
+}
+.target-selection-discard .target-discard-card {
+  width: clamp(78px, 30vh, 150px);
+  flex: 0 0 clamp(78px, 30vh, 150px);
+  height: auto;
+  aspect-ratio: 120/170;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-med);
+}
+.target-selection-discard .target-discard-card:hover,
+.target-selection-discard .target-discard-card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 2px var(--ember-400), var(--glow-ember);
+}
+.target-selection-conversion .target-candidates {
+  max-height: 66vh;
+  max-width: 100%;
+  overflow: auto;
+  padding: 5px;
+}
+.target-selection-conversion .target-candidate {
+  width: clamp(90px, 29vh, 150px);
+}
+.targetSelectionOverlay .target-cancel {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 20px;
+}

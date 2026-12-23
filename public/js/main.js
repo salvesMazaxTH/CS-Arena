@@ -25,7 +25,7 @@ function hideOverlay(el) {
 
 import { championDB } from "/shared/data/championDB.js";
 import { makeCardArenaCatalog } from "/shared/data/cardArenaCatalog.js";
-import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics } from "/shared/engine/match/CardBattleState.js";
+import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics, CARD_BATTLE, canPrepareCardEnergyFromView, hasLegalCardPlanningOption } from "/shared/engine/match/CardBattleState.js";
 import { CardArenaStore, deckSummary, openCardDeckEditor, renderCardRail, cardMarkup, openCardInspection } from "./ui/cardArenaUI.js";
 import {cardArena,localSolo,dedicatedOnline,onlineEndpoint,guestSession,saveGuestSession,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
 import {createLocalMatchTransport} from "./local/localMatchTransport.js";
@@ -202,7 +202,7 @@ const {
   prepareEnergy: requestCardEnergyPreparation,
 });
 
-const { collectClientTargets } = createTargeting({
+const { collectClientTargets, selectCardAlly } = createTargeting({
   getActiveChampions: () => activeChampions,
   getCurrentTurn: () => currentTurn,
   removeSkillOverlay,
@@ -1427,7 +1427,7 @@ function resolveSummonReminderRequest({ summoned }) {
  * line-up summon available — in that case the reminder is raised first.
  */
 function requestEndTurn() {
-  if(cardArena){endTurn();return;}
+  if(cardArena){if(!isResolvingTurn&&!gameEnded&&cardState?.turn>0)endTurn();return;}
   if (hasConfirmedEndTurn || isSummonReminderOpen()) return;
 
   const summonable = getSummonableLineupChampions();
@@ -1821,7 +1821,7 @@ socket.on("skillApproved", async ({ userId, skillKey }) => {
 
 function paintCardRail(){
   if(!cardArena||!cardState)return;
-  renderCardRail(cardState,playerTeam,{opening:firstChoicePending&&!firstChoiceResolved,locked:isResolvingTurn||gameEnded||hasConfirmedEndTurn,summon:(id,choices)=>{
+  renderCardRail(cardState,playerTeam,{selectCardAlly,opening:firstChoicePending&&!firstChoiceResolved,locked:isResolvingTurn||gameEnded||hasConfirmedEndTurn,summon:(id,choices)=>{
     if(firstChoicePending&&!firstChoiceResolved)chooseFirstChampion(id);
     else if(choices)socket.emit("playCardTactic",{cardId:id,...choices});
     else emitLineupSummon(id);
@@ -2044,6 +2044,7 @@ function endTurn() {
 
   socket.emit("endTurn");
   hasConfirmedEndTurn = true;
+  if(cardArena)paintCardRail();
   removeActionBar();
   logCombat(
     "You have confirmed the end of the turn. Waiting for the other player...",
@@ -2100,8 +2101,8 @@ function getCardEnergyPreparation(champion) {
   const field=cardState.teams.find(t=>t.team===playerTeam)?.field.find(f=>f.id===champion.id);
   if(!field)return null;
   const momentum=cardState.momentum[playerTeam-1];
-  const reason=isResolvingTurn||gameEnded||hasConfirmedEndTurn?"Fora da fase de preparação":field.energyPreparedThisTurn?"Energia já preparada neste turno":momentum<15?"Momentum insuficiente":"";
-  return {allowed:!reason,reason};
+  const reason=isResolvingTurn||gameEnded||hasConfirmedEndTurn?"Fora da fase de preparação":field.energyPreparedThisTurn?"Energia já preparada neste turno":momentum<CARD_BATTLE.ENERGY_COST?"Momentum insuficiente":"";
+  return {allowed:!reason&&canPrepareCardEnergyFromView(cardState,playerTeam,champion.id),reason};
 }
 function requestCardEnergyPreparation(champion) {
   const live=activeChampions.get(champion?.id);
@@ -2150,13 +2151,80 @@ function initActionBar() {
  *   when the bar moved on because the player locked in or skipped a slot, which
  *   is the only situation where running out of slots may end the turn.
  */
+// Small, hand-authored silhouettes stay recognizable after the 1920px stage
+// is scaled down on a phone. They are decorative; the names remain accessible.
+const actionBarGlyphs = {
+  basic_strike: '<path fill="currentColor" d="M15 2 19 11 28 5 25 15 34 17 24 21 28 30 19 25 14 34 11 24 2 26 8 18 2 10 12 13Z"/><path d="m15 12 3 5 6-1-4 5-1 5-4-5-5-2 5-2Z" fill="#1c1c26"/>',
+  basic_shot: '<path fill="currentColor" d="M27 3c3 0 6 3 6 6 0 3-2 6-5 7L7 29l9-13-13 6L21 5c2-1 4-2 6-2Z"/><path d="M27 7a3 3 0 1 0 .1 6A3 3 0 0 0 27 7Z" fill="#1c1c26"/><path d="m4 32 10-8M4 15l10-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+  total_block: '<path fill="currentColor" d="M18 2 31 7v10c0 8-6 13-13 17C11 30 5 25 5 17V7Z"/><path d="M18 7 26 10v7c0 5-3 9-8 12-5-3-8-7-8-12v-7Z" fill="#1c1c26"/><path d="m13 18 4 4 7-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function actionBarGlyph(key) {
+  return '<svg class="action-bar-glyph" viewBox="0 0 36 36" aria-hidden="true" focusable="false">' + actionBarGlyphs[key] + '</svg>';
+}
+function actionBarText(text, className) {
+  const span=document.createElement("span");
+  span.className=className;
+  span.textContent=text;
+  return span;
+}
+let actionBarHold=null;
+let actionBarHeldKey=null;
+function cancelActionBarHold(){
+  if(actionBarHold){clearTimeout(actionBarHold.timer);actionBarHold=null;}
+}
+window.addEventListener("pointerup",cancelActionBarHold,true);
+window.addEventListener("pointercancel",cancelActionBarHold,true);
+window.addEventListener("pointermove",e=>{
+  if(actionBarHold&&Math.hypot(e.clientX-actionBarHold.x,e.clientY-actionBarHold.y)>12)cancelActionBarHold();
+},true);
+function bindActionBarInspection(button, skill, champion) {
+  const show=()=>showSkillOverlay(button,skill,champion);
+  button.addEventListener("mouseenter",show);
+  button.addEventListener("mouseleave",removeSkillOverlay);
+  button.addEventListener("focus",()=>{if(button.matches(":focus-visible"))show();});
+  button.addEventListener("blur",removeSkillOverlay);
+  // Hold a touch to inspect without accidentally committing an action.
+  // The shared controller survives a match snapshot rebuilding this button.
+  const inspectionKey=champion.id+":"+skill.key;
+  button.dataset.actionInspectionKey=inspectionKey;
+  button.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse")return;
+    actionBarHeldKey=null;cancelActionBarHold();
+    actionBarHold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      actionBarHold=null;
+      const current=Array.from(actionBarEl?.querySelectorAll("[data-action-inspection-key]")??[])
+        .find(b=>b.dataset.actionInspectionKey===inspectionKey);
+      if(!current)return;
+      actionBarHeldKey={key:inspectionKey,until:performance.now()+1500};
+      const live=activeChampions.get(champion.id)??champion;
+      showSkillOverlay(current,skill,live);
+    },425)};
+  });
+  button.addEventListener("contextmenu",e=>e.preventDefault());
+  button.addEventListener("click",e=>{
+    if(actionBarHeldKey?.key===inspectionKey&&actionBarHeldKey.until>performance.now()){
+      actionBarHeldKey=null;e.preventDefault();e.stopImmediatePropagation();
+    }else removeSkillOverlay();
+  },true);
+}
+
 function showActionBarSlot({ playerAdvanced = true } = {}) {
   removeActionBar();
+  const planningOpen=!hasConfirmedEndTurn&&!isResolvingTurn&&!gameEnded;
+  if(cardArena&&!planningOpen)return;
+  if(cardArena&&cardState?.turn>0)setEndTurnButtonVisible(true);
   if (currentActionBarSlot >= actionBarSlotOrder.length) {
-    if (playerAdvanced && actionBarSlotOrder.length > 0) requestEndTurn();
-    // Kept available while the turn is still open, so a dismissed summon
-    // reminder always has a way back to ending the turn.
-    setEndTurnButtonVisible(!hasConfirmedEndTurn);
+    // Card-mode planning is not limited to combat declarations. A fresh
+    // authoritative private view is required before auto-ending: a discount
+    // can enable free summons, newcomers can receive Energy, and Tactics
+    // may remain payable even after everyone has already chosen an attack.
+    const cardPlanningRemains=cardArena&&(
+      !cardState||cardState.turn!==currentTurn||pendingSummonChampionKey||
+      hasLegalCardPlanningOption(cardState,playerTeam,cardCatalog));
+    if (playerAdvanced && actionBarSlotOrder.length > 0 && !cardPlanningRemains) requestEndTurn();
+    // Keep manual ending available while planning, even if the action bar
+    // is exhausted or cards cannot currently be played.
+    setEndTurnButtonVisible(planningOpen&&!hasConfirmedEndTurn&&(!cardArena||cardState?.turn>0));
     return;
   }
 
@@ -2197,21 +2265,21 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
 
   const claimBtn = document.createElement("button");
   claimBtn.className = "action-bar-skill-btn claim";
-  claimBtn.textContent=cardArena?"CLAIM · "+Math.min(champion.entityType==="minion"?4:6,2*currentEnergy(champion)):"CLAIM";
+  const claimPoints=Math.min(champion.entityType==="minion"?4:6,2*currentEnergy(champion));
+  if(cardArena){
+    claimBtn.classList.add("action-compact","action-claim");
+    claimBtn.append(actionBarText("C","action-bar-key"),actionBarText(claimPoints,"action-bar-claim-points"));
+    claimBtn.setAttribute("aria-label","CLAIM · "+claimPoints+" pontos");
+  }else claimBtn.textContent="CLAIM";
   claimBtn.title = resolveText(cardClaimDescription, getLocale());
-
-  claimBtn.addEventListener("mouseenter", () =>
-    showSkillOverlay(claimBtn, claimSkill, champion),
-  );
-
-  claimBtn.addEventListener("mouseleave", () => removeSkillOverlay());
+  bindActionBarInspection(claimBtn,claimSkill,champion);
 
   claimBtn.addEventListener("click", () => handleClaimUsage(champion));
 
   skillsBar.appendChild(claimBtn);
   if(cardArena){
     const energy=document.createElement("button");
-    energy.className="action-bar-skill-btn card-prepare";
+    energy.className="action-bar-skill-btn card-prepare action-compact action-energy";
     energy.textContent="⚡ +1";
     energy.title="Preparar 1 Energia — 15 Momentum";
     energy.setAttribute("aria-label","Preparar 1 Energia (15 Momentum)");
@@ -2231,12 +2299,24 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
     btn.className = "action-bar-skill-btn" + (isUlt ? " ultimate" : "");
     btn.dataset.championId = champion.id;
     btn.dataset.skillKey = skill.key;
-    btn.textContent=cardArena?label+" · "+energyCost(skill)+"⚡":label;
-
-    btn.addEventListener("mouseenter", () =>
-      showSkillOverlay(btn, skill, champion),
-    );
-    btn.addEventListener("mouseleave", () => removeSkillOverlay());
+    if(cardArena){
+      const cost=energyCost(skill);
+      const glyph=actionBarGlyphs[skill.key];
+      btn.setAttribute("aria-label",label+" · "+cost+" Energia");
+      btn.title=label+" · "+cost+" Energia";
+      if(glyph){
+        btn.classList.add("action-compact","action-basic");
+        btn.innerHTML=actionBarGlyph(skill.key);
+        if(cost>0)btn.append(actionBarText(cost+"⚡","action-bar-cost"));
+      }else if(isUlt){
+        btn.classList.add("action-compact","action-ult");
+        btn.append(actionBarText("ULT","action-bar-key"),actionBarText(cost+"⚡","action-bar-cost"));
+      }else{
+        btn.classList.add("action-named");
+        btn.append(actionBarText(label,"action-bar-name"),actionBarText(cost+"⚡","action-bar-cost"));
+      }
+    }else btn.textContent=label;
+    bindActionBarInspection(btn,skill,champion);
     btn.addEventListener("click", () => handleSkillUsage(btn));
 
     // Disable contact skill if champion is rooted or snared

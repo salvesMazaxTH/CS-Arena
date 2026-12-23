@@ -1,5 +1,6 @@
+import { selectTargetOverlay } from "./targeting.js";
 import { championDB } from "/shared/data/championDB.js";
-import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics,cardPlayCost,CARD_DOMAINS,CARD_DOMAIN_LABELS,cardDomains,cardFitsDomains,fixedCardDomains,checkCardDomains } from "/shared/engine/match/CardBattleState.js";
+import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics,cardPlayCost,canPlayCardFromView,CARD_DOMAINS,CARD_DOMAIN_LABELS,cardDomains,cardFitsDomains,fixedCardDomains,checkCardDomains } from "/shared/engine/match/CardBattleState.js";
 import { cardArenaDecks } from "/shared/data/cardArenaCatalog.js";
 import { escapeHtml } from "/shared/ui/formatters.js";
 import { Champion } from "/shared/core/Champion.js";
@@ -45,7 +46,7 @@ function descriptionText(entry,unit){
    return String(value??"").replace(/<[^>]*>/g,"").trim();
  }catch{return "Descrição indisponível nesta prévia."}
 }
-export function openCardInspection(key,{leader=false,opening=false,canPlay=false,playPrice=null,onPlay=null,hand=[],field=[]}={}){
+export function openCardInspection(key,{leader=false,opening=false,canPlay=false,playPrice=null,onPlay=null}={}){
  const c=championDB[key];if(!c)return;
  document.querySelector(".card-inspect-dialog")?.close();
  const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic";
@@ -59,10 +60,9 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
  const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong><p>'+escapeHtml(descriptionText(c.passive,data)||"Nenhuma passiva.")+'</p></article>':"";
  const dialog=document.createElement("dialog");dialog.className="card-inspect-dialog";
  const price=playPrice??cardPlayCost(c,{opening});
- const conversion=key==="conversao_de_reserva",choicesHtml=conversion&&onPlay?'<div class="card-inspect-choices"><label>Descartar<select data-discard>'+hand.filter(k=>k!==key).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(championDB[k]?.name||k)+'</option>').join("")+'</select></label><label>Preparar Energia em<select data-target>'+field.map(u=>'<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name||u.id)+'</option>').join("")+'</select></label></div>':"";
- dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema ativo até ser substituído.":"Tática."))+'</p></article>'+choicesHtml)+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening||unit&&price===0?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
+ dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema ativo até ser substituído.":"Tática."))+'</p></article>')+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening||unit&&price===0?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
  document.body.append(dialog);dialog.querySelector("[data-close]").onclick=()=>dialog.close();
- dialog.querySelector("[data-play]")?.addEventListener("click",()=>{if(!canPlay)return;const choices=conversion?{discardId:dialog.querySelector("[data-discard]")?.value,targetId:dialog.querySelector("[data-target]")?.value}:null;if(conversion&&(!choices.discardId||!choices.targetId))return;dialog.close();onPlay?.(choices);});
+ dialog.querySelector("[data-play]")?.addEventListener("click",()=>{if(!canPlay)return;dialog.close();onPlay?.();});
  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
  dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
@@ -130,8 +130,57 @@ function setHTMLWhenChanged(el,html){
  if(prev?.html===html&&prev.first===el.firstChild)return;
  el.innerHTML=html;railCache.set(el,{html,first:el.firstChild});
 }
-export function renderCardRail(view,playerTeam,{opening=false,locked=false,summon}={}){
- if(!view||!playerTeam)return;
+const CONVERSION_CARD="conversao_de_reserva";
+let latestRail=null;
+let pendingConversion=null;
+function conversionOwn(rail){return rail?.view?.teams?.find(t=>t.team===rail.team);}
+function canConvert(rail){
+ return !!rail&&!rail.locked&&!rail.opening&&
+   canPlayCardFromView(rail.view,rail.team,CONVERSION_CARD,championDB,{opening:false});
+}
+function stillValidConversion(selection,rail){
+ const own=conversionOwn(rail);
+ return canConvert(rail)&&rail.team===selection.team&&rail.view.turn===selection.turn&&
+   (!selection.discardId||own.hand.includes(selection.discardId));
+}
+async function playConversionWithTargets(){
+ const rail=latestRail;
+ if(!canConvert(rail)||pendingConversion||!rail.selectCardAlly)return;
+ const controller=new AbortController();
+ const selection={controller,team:rail.team,turn:rail.view.turn,discardId:null};
+ pendingConversion=selection;
+ try{
+   const own=conversionOwn(rail);
+   const discard=await selectTargetOverlay(
+     own.hand.filter(id=>id!==CONVERSION_CARD&&championDB[id]).map(id=>({id,name:championDB[id].name})),
+     "Escolha uma carta para descartar — 1/2",
+     {signal:controller.signal,variant:"discard",renderCandidate:card=>{
+       const button=document.createElement("button");
+       button.className="arena-cardface target-discard-card";
+       button.setAttribute("aria-label","Descartar "+card.name);
+       button.innerHTML=cardMarkup(card.id,{leader:card.id===own.leaderId});
+       return button;
+     }}
+   );
+   if(!discard||controller.signal.aborted)return;
+   selection.discardId=discard.id;
+   if(!stillValidConversion(selection,latestRail))return;
+   const fieldIds=conversionOwn(latestRail).field.map(unit=>unit.id);
+   const target=await latestRail.selectCardAlly(fieldIds,selection.team,{signal:controller.signal});
+   if(!target||controller.signal.aborted||!stillValidConversion(selection,latestRail))return;
+   if(!conversionOwn(latestRail).field.some(unit=>unit.id===target.id))return;
+   // Single authoritative command; no Momentum, cards or Energy are changed
+   // during either selection stage, including cancellation.
+   latestRail.summon(CONVERSION_CARD,{discardId:discard.id,targetId:target.id});
+ }finally{
+   if(pendingConversion===selection)pendingConversion=null;
+ }
+}
+
+export function renderCardRail(view,playerTeam,{opening=false,locked=false,summon,selectCardAlly}={}){
+ if(!view||!playerTeam){pendingConversion?.controller.abort();latestRail=null;return;}
+ latestRail={view,team:playerTeam,opening,locked,summon,selectCardAlly};
+ if(pendingConversion&&!stillValidConversion(pendingConversion,latestRail))pendingConversion.controller.abort();
  const own=view.teams.find(t=>t.team===playerTeam),opp=view.teams.find(t=>t.team!==playerTeam);
  for(const [side,data] of [["player",own],["opponent",opp]]){
   const local=side==="player",banner=document.getElementById(side+"LineupBanner"),chips=document.getElementById(side+"LineupChips");
@@ -179,13 +228,13 @@ export function renderCardRail(view,playerTeam,{opening=false,locked=false,summo
      const id=btn.dataset.id,card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=cardPlayCost(card,{opening,discountAvailable:data.summonDiscountAvailable});
      const shownCost=btn.querySelector(".cardface-cost");if(shownCost)setText(shownCost,String(price));
      btn.title=kind==="tactic"?"Jogar · "+price+" Momentum":opening||price===0?"Invocar gratuitamente":"Invocar · "+price+" Momentum"+(data.summonDiscountAvailable?" (primeira invocação −10)":"");
-     const can=opening?kind!=="tactic":(!locked&&view.turn>0&&(emblem||conversion&&cardsInHand.length>1&&data.field.length>0||kind!=="tactic"&&data.field.length<4)&&value>=price);
+     const can=!locked&&canPlayCardFromView(view,data.team,id,championDB,{opening});
      const state=String(can);if(btn.dataset.playable!==state)btn.dataset.playable=state;
      const offset=count<=1?0:(i-(count-1)/2)/((count-1)/2);
      setStyle(btn,"--fan-angle",(offset*5).toFixed(2)+"deg");
      setStyle(btn,"--fan-y",(Math.abs(offset)*7).toFixed(1)+"px");
      setStyle(btn,"--fan-z",String(i+1));
-     btn.onclick=()=>openCardInspection(id,{leader:id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",playPrice:price,hand:cardsInHand,field:data.field,onPlay:choices=>summon(id,choices)});
+     btn.onclick=()=>openCardInspection(id,{leader:id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",playPrice:price,onPlay:conversion?playConversionWithTargets:()=>summon(id)});
    });
   }
  }
