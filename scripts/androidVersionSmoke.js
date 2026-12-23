@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {nextAndroidVersion, bumpGradle} from "./bumpAndroidVersion.js";
+assert.deepEqual(nextAndroidVersion("0.1.2",3),{version:"0.1.3",code:4});
+assert.deepEqual(nextAndroidVersion("0.1.9",10),{version:"0.2.0",code:11});
+assert.deepEqual(nextAndroidVersion("0.2.9",20),{version:"0.3.0",code:21});
+assert.deepEqual(nextAndroidVersion("0.9.9",90),{version:"0.10.0",code:91});
+assert.deepEqual(nextAndroidVersion("2.1.9",121),{version:"2.2.0",code:122});
+assert.throws(()=>nextAndroidVersion("0.1.10",11));
+const source='    versionCode 10\n    versionName "0.1.9"\n';
+assert.equal(bumpGradle(source).source,'    versionCode 11\n    versionName "0.2.0"\n');
+console.log("PASS decimal patch rollover and monotonic Android versionCode");

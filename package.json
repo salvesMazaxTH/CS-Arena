@@ -43,6 +43,9 @@
     "match-server:lan": "node scripts/startOnlineLan.js",
     "test:online-client": "node scripts/onlineClientBrowserSmoke.js",
     "build:android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/buildAndroid.ps1",
+    "version:android": "node scripts/bumpAndroidVersion.js",
+    "release:android": "npm run version:android && npm run build:android",
+    "test:android-version": "node scripts/androidVersionSmoke.js",
     "serve:android": "node scripts/serveAndroidApk.js"
   },
   "devDependencies": {
