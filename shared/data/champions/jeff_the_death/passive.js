@@ -3,14 +3,15 @@ import { formatChampionName } from "../../../ui/formatters.js";
 const passive = {
   key: "the_jeff_does_not_end",
   name: "The Jeff Does Not End",
+  otherDeathBuffPercent: 5,
   description(champion) {
     const count = champion?.runtime?.deathCounter ?? 0;
     return {
-      en: `When Jeff dies, his card returns to the top of your deck. He loses his attached Energy and must be summoned again as normal. For each of his own deaths (up to 2), he permanently gains <b>+15% of base Attack and Defense</b> when summoned again. <b>Death count: ${count}/2.</b>`,
-      pt: `Quando Jeff morre, sua carta retorna ao topo do seu baralho. Perde todas as Energias anexadas e precisa ser invocado novamente normalmente. Para cada morte própria (até 2), ganha <b>+15% do Ataque e da Defesa base</b> permanentemente ao ser invocado novamente. <b>Contagem de mortes: ${count}/2.</b>`,
+      en: `When Jeff dies, his card returns to the top of your deck. He loses his attached Energy and must be summoned again as normal. For each of his own deaths (up to 2), he permanently gains <b>+15% of base Attack and Defense</b> when summoned again. Whenever another combatant (ally or enemy) dies while Jeff is in battle, he gains <b>+${this.otherDeathBuffPercent}% of base Attack and Defense</b> until he leaves the field. His own death does not trigger this second bonus. <b>Death count: ${count}/2.</b>`,
+      pt: `Quando Jeff morre, sua carta retorna ao topo do seu baralho. Perde todas as Energias anexadas e precisa ser invocado novamente normalmente. Para cada morte própria (até 2), ganha <b>+15% do Ataque e da Defesa base</b> permanentemente ao ser invocado novamente. Sempre que outro combatente (aliado ou inimigo) morre enquanto Jeff está em combate, ele ganha <b>+${this.otherDeathBuffPercent}% do Ataque e da Defesa base</b> até sair de campo. A própria morte não dispara este segundo bônus. <b>Contagem de mortes: ${count}/2.</b>`,
     };
   },
-  hookScope:{onChampionAdded:"champion",onChampionDeath:"deadChampion"},
+  hookScope:{onChampionAdded:"champion"},
   onChampionAdded({owner, context}) {
     if (!owner.runtime?.cardBattle || owner.runtime.jeffDeathBuffApplied) return;
     owner.runtime.jeffDeathBuffApplied = true;
@@ -19,7 +20,15 @@ const passive = {
       owner.modifyStat({statName, amount:15*count, isPermanent:true,isPercent:true,context});
     }
   },
-  onChampionDeath({owner,context}) {
+  onChampionDeath({owner,deadChampion,context}) {
+    if (!owner.runtime?.cardBattle || !deadChampion) return;
+    if (deadChampion !== owner) {
+      if (!owner.alive) return;
+      for (const statName of ["Attack","Defense"]) {
+        owner.modifyStat({statName,amount:this.otherDeathBuffPercent,isPermanent:true,isPercent:true,context});
+      }
+      return;
+    }
     if (!owner.runtime?.returnedToDeckOnDeath || !context?.registerDialog) return;
     context.registerDialog({
       message:{

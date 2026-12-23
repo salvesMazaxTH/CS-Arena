@@ -28,15 +28,20 @@ function kill(target,r,ctx){
 }
 {
  const {match,b,jeff,enemy,r,ctx}=fresh(),s=b.seat(1);
- // Another death does not grow Jeff.
+ // A modest separate field-only bonus triggers for either team.
  const minion=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:2,asEntityType:"minion",spawnProtection:false});
- kill(minion,r,ctx());assert.equal(jeff.Attack,200);assert.equal(jeff.Defense,90);
+ kill(minion,r,ctx());assert.equal(jeff.Attack,210);assert.equal(jeff.Defense,95);
+ const ally=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:1,asEntityType:"minion",spawnProtection:false});
+ kill(ally,r,ctx());assert.equal(jeff.Attack,220);assert.equal(jeff.Defense,100);
+ assert.equal(jeff.runtime.deathCounter,0);
+ assert.equal(s.cardDeathCounts.has(key),false);
  let unit=jeff;
  for(let i=1;i<=3;i++){
   unit.runtime.cardEnergy=4;unit.Attack+=55;unit.Defense+=50;unit.HP=1;
-  const score=match.combat.playerScores[1],id=unit.id,dc=ctx();
+  const score=match.combat.playerScores[1],id=unit.id,dc=ctx(),beforeOwnDeath=[unit.Attack,unit.Defense];
   assert.equal(kill(unit,r,dc).killPoints,4);
   assert.equal(match.combat.playerScores[1],score+4);
+  assert.deepEqual([unit.Attack,unit.Defense],beforeOwnDeath,"own death must not add the 5% field bonus");
   assert.equal(s.deck[0],key);assert(!s.hand.includes(key));assert.equal(unit.runtime.cardEnergy,0);
   assert.equal(s.cardDeathCounts.get(key),Math.min(i,2));
   assert.equal(match.combat.scheduledEffects.length,0);
@@ -80,7 +85,7 @@ function kill(target,r,ctx){
  const returned=b.summon(1,key);assert.equal(returned.runtime.deathCounter,1);
  assert.equal(returned.Attack,230);assert.equal(returned.runtime.cardEnergy,0);
 }
-console.log("PASS own-death only, fixed kill points, top deck, capped growth, no scheduled revival, fresh Energy/HP and full-hand safety");
+console.log("PASS separate other-death buff (both teams), own-death cap, fixed kill points, top deck, capped growth, no scheduled revival, fresh Energy/HP and full-hand safety");
 
 {
  const {match,b,jeff,enemy,r,ctx}=fresh();
