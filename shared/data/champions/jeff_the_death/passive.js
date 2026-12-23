@@ -1,4 +1,5 @@
 import { formatChampionName } from "../../../ui/formatters.js";
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 
 const passive = {
   key: "the_jeff_does_not_end",
@@ -45,4 +46,9 @@ const passive = {
     });
   },
 };
+withDescriptionParts(passive, {
+  en: "Death does not attend its own funeral.",
+  pt: "A Morte não comparece ao próprio funeral.",
+}, passive.description);
+
 export default passive;
