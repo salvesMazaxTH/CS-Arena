@@ -77,3 +77,18 @@ console.log("PASS fixed kill points 1/2/4 across energy, deficits and threshold"
  }finally{Math.random=random;}
 }
 console.log("PASS Tharox Taunt, Energy discard, Supreme Shield break and natural expiration");
+
+for(const key of Object.keys(catalog).filter(k=>catalog[k].cardType==="supporter")){
+ const {match,b,user,enemy,r,ctx}=fresh();
+ if(!b.seat(1).hand.includes(key)){
+  b.seat(1).deck.splice(b.seat(1).deck.indexOf(key),1);b.seat(1).hand.push(key);
+ }
+ const supporter=b.summon(1,key);
+ assert.equal(supporter.runtime.takingTheField,true,key);
+ const action={userId:supporter.id,skillKey:"basic_strike",targetIds:{enemy:enemy.id},turn:1,momentumCost:0};
+ const result=r.executeSkillAction(action,new Map(),ctx());
+ assert.equal(result.reason,"denied",key);
+ delete supporter.runtime.takingTheField;
+ assert.equal(r.executeSkillAction(action,new Map(),ctx()).executed,true,key);
+}
+console.log("PASS all four paid supporter arrivals wait a turn, act afterwards");

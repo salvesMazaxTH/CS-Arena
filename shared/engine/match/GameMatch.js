@@ -507,7 +507,7 @@ class CombatState {
     // Seeded before onChampionAdded so the newcomer's own hooks can read it.
     if (runtime) Object.assign(newChampion.runtime, runtime);
 
-    if (spawnProtection !== false && entityType === "champion") {
+    if (spawnProtection !== false && (entityType === "champion" || (this.match.cardBattle && dbData.cardType === "supporter"))) {
       SpawnProtection.grant(newChampion);
     }
 
