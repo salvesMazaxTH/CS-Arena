@@ -1146,10 +1146,10 @@
 }
 
 .portrait-overlay-enemy-claim,
-.portrait-overlay-enemy-skills {
+.portrait-overlay-skills {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .portrait-overlay-enemy-claim-value {
@@ -1159,35 +1159,49 @@
   color: #c3a4ff;
 }
 
-.portrait-overlay-enemy-skills-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.portrait-skill-list {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
 }
 
-.portrait-overlay-enemy-skill-btn {
-  min-height: 36px;
-  padding: 0 14px;
+.portrait-skill-disclosure {
+  border: 1px solid var(--line-soft);
   border-radius: var(--r-md);
-  border: 1px solid var(--line-mid);
+  background: var(--ink-1);
+  min-width: 0;
+}
+
+.portrait-skill-disclosure.ultimate {
+  border-color: var(--ember-400);
+}
+
+.portrait-skill-disclosure > summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border-radius: var(--r-md);
   background: linear-gradient(180deg, var(--ink-4), var(--ink-2));
   color: var(--text-hi);
-  font-family: var(--font-display);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  cursor: help;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.portrait-overlay-enemy-skill-btn:hover {
-  border-color: var(--brass-300);
-  box-shadow: var(--glow-brass);
-}
-
-.portrait-overlay-enemy-skill-btn.ultimate {
-  border-color: var(--ember-400);
-  background: var(--ember-gradient);
-  color: #fff7ea;
-}
+.portrait-skill-disclosure > summary::-webkit-details-marker { display: none; }
+.portrait-skill-disclosure > summary:focus-visible { outline: 2px solid var(--brass-300); outline-offset: -2px; }
+.portrait-skill-disclosure[open] > summary { border-radius: var(--r-md) var(--r-md) 0 0; border-bottom: 1px solid var(--line-soft); }
+.portrait-skill-disclosure.ultimate > summary { background: var(--ember-gradient); color: #fff7ea; }
+.portrait-skill-name { font: 700 14px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.portrait-skill-cost { font: 700 12px/1.3 var(--font-numeric); color: var(--brass-100); white-space: nowrap; }
+.portrait-skill-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); justify-self: center; }
+.portrait-skill-disclosure[open] .portrait-skill-chevron { transform: rotate(225deg); }
+.portrait-skill-body { padding: 12px; font: 13px/1.5 var(--font-body); color: var(--text-mid); overflow-wrap: anywhere; }
+.portrait-skill-body .skill-glossary-panel { width: 100%; max-width: none; margin-top: 10px; box-shadow: none; }
 
 /* ---- Modifier ledger ---- */
 .modifier-ledger {

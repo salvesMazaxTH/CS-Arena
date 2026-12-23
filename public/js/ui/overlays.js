@@ -5,6 +5,7 @@ import {
 import {
   CLAIM_ACTION_KEY,
   getClaimPoints,
+  getClaimInspectionSkill,
 } from "../../../shared/engine/combat/claim.js";
 import { elementsOf } from "../../../shared/engine/combat/elements.js";
 import { GAME_GLOSSARY } from "../gameGlossary.js";
@@ -161,17 +162,8 @@ export function createOverlays({
 
   // --- Skill overlay ---
 
-  function showSkillOverlay(button, skill, champion) {
-    removeSkillOverlay();
-    if (!button || !skill) return;
-
-    const overlay = document.createElement("div");
-    overlay.className = "skill-hover-overlay";
-    // Never let the tooltip capture the pointer: if it appears under the cursor it
-    // would fire mouseleave on the button, removing and re-adding the overlay in a
-    // rapid flicker loop.
-    overlay.style.pointerEvents = "none";
-
+  // Shared read-only skill content, used by the action tooltip and inspection.
+  function renderSkillDetails(skill, champion, { includeTitle = true } = {}) {
     const rawDesc = resolveText(
       typeof skill.description === "function"
         ? skill.description(champion)
@@ -194,11 +186,9 @@ export function createOverlays({
     const skillCost = champion.getSkillCost(skill);
     const momentumCost = skillCost > 0 ? skillCost : null;
 
-    overlay.innerHTML = `
+    const markup = `
 
-  <div class="skill-overlay-title">
-    ${escapeHtml(skill.name || "Skill")}
-  </div>
+  ${includeTitle ? `<div class="skill-overlay-title">${escapeHtml(skill.name || "Skill")}</div>` : ""}
 
   ${
     isClaim
@@ -217,7 +207,7 @@ export function createOverlays({
             <div class="skill-meta-item">
               <span class="meta-label">${overlayLabel("cost")}</span>
               <span class="meta-value">
-                ${momentumCost} ${champion.runtime?.cardBattle?"Energia":"Momentum"}
+                ${momentumCost} ${champion.runtime?.cardBattle ? (getLocale() === "pt" ? "Energia" : "Energy") : "Momentum"}
               </span>
             </div>
           `
@@ -304,6 +294,23 @@ export function createOverlays({
 
 `;
 
+    return { markup, glossaryKeys };
+  }
+
+  function showSkillOverlay(button, skill, champion) {
+    removeSkillOverlay();
+    if (!button || !skill) return;
+
+    const overlay = document.createElement("div");
+    overlay.className = "skill-hover-overlay";
+    // Never let the tooltip capture the pointer: if it appears under the cursor it
+    // would fire mouseleave on the button, removing and re-adding the overlay in a
+    // rapid flicker loop.
+    overlay.style.pointerEvents = "none";
+
+    const { markup, glossaryKeys } = renderSkillDetails(skill, champion);
+    overlay.innerHTML = markup;
+
     document.body.appendChild(overlay);
     skillOverlay = overlay;
 
@@ -353,7 +360,7 @@ export function createOverlays({
     }
 
     document
-      .querySelectorAll(".skill-glossary-panel")
+      .querySelectorAll("body > .skill-glossary-panel")
       .forEach((el) => el.remove());
   }
 
@@ -714,6 +721,8 @@ export function createOverlays({
   function openChampionOverlay(champion) {
     if (!champion) return;
     if (portraitOverlay) closeChampionOverlay();
+    removeSkillOverlay();
+    hideQuickStatsOverlay();
 
     portraitOverlay = createChampionOverlay(champion);
     document.body.appendChild(portraitOverlay);
@@ -829,41 +838,50 @@ export function createOverlays({
       details.appendChild(claimSection);
     }
 
-    // Enemy champion skills (fake action bar)
-    if (
-      isEnemyChampion &&
-      Array.isArray(champion.skills) &&
-      champion.skills.length
-    ) {
-      const skillsSection = document.createElement("div");
-      skillsSection.classList.add("portrait-overlay-enemy-skills");
-
-      const skillsTitle = document.createElement("h3");
-      skillsTitle.classList.add("portrait-overlay-details-title");
-      skillsTitle.textContent = "Skills";
-      skillsSection.appendChild(skillsTitle);
-
-      const skillsBar = document.createElement("div");
-      skillsBar.classList.add("portrait-overlay-enemy-skills-bar");
-
-      champion.skills.forEach((skill) => {
-        const isUlt = skill.isUltimate === true;
-        const label = skill.name;
-
-        const btn = document.createElement("button");
-        btn.className =
-          "portrait-overlay-enemy-skill-btn" + (isUlt ? " ultimate" : "");
-        btn.textContent = label;
-
-        btn.addEventListener("mouseenter", () =>
-          showSkillOverlay(btn, skill, champion),
-        );
-        btn.addEventListener("mouseleave", () => removeSkillOverlay());
-
-        skillsBar.appendChild(btn);
-      });
-
-      skillsSection.appendChild(skillsBar);
+    // Inspection is available to both teams regardless of action eligibility.
+    // Native disclosures work with touch, keyboard and mouse without targeting.
+    if (Array.isArray(champion.skills) && champion.skills.length) {
+      const isPt = getLocale() === "pt";
+      const skillsSection = document.createElement("section");
+      skillsSection.className = "portrait-overlay-skills";
+      const title = document.createElement("h3");
+      title.className = "portrait-overlay-details-title";
+      title.textContent = isPt ? "Habilidades" : "Skills";
+      skillsSection.appendChild(title);
+      const list = document.createElement("div");
+      list.className = "portrait-skill-list";
+      const inspectable = [...champion.skills];
+      if (!inspectable.some(skill => skill.key === CLAIM_ACTION_KEY)) inspectable.push(getClaimInspectionSkill(champion));
+      for (const skill of inspectable) {
+        const row = document.createElement("details");
+        row.className = "portrait-skill-disclosure";
+        row.dataset.skillKey = skill.key;
+        row.classList.toggle("ultimate", skill.isUltimate === true);
+        const summary = document.createElement("summary");
+        const cost = champion.getSkillCost(skill);
+        const resource = champion.runtime?.cardBattle ? (isPt ? "Energia" : "Energy") : "Momentum";
+        const costLabel = skill.key === CLAIM_ACTION_KEY
+          ? `${getClaimPoints(champion, getCurrentTurn())} pts`
+          : Number.isFinite(cost) ? `${cost} ${resource}` : (isPt ? "Indisponível" : "Unavailable");
+        summary.innerHTML = `<span class="portrait-skill-name">${escapeHtml(skill.name || skill.key)}</span><span class="portrait-skill-cost">${escapeHtml(costLabel)}</span><span class="portrait-skill-chevron" aria-hidden="true"></span>`;
+        const body = document.createElement("div");
+        body.className = "portrait-skill-body";
+        const { markup, glossaryKeys } = renderSkillDetails(skill, champion, { includeTitle: false });
+        body.innerHTML = markup;
+        if (glossaryKeys.length) {
+          const glossary = renderGlossaryPanel(glossaryKeys);
+          body.appendChild(glossary);
+        }
+        row.append(summary, body);
+        row.addEventListener("toggle", () => {
+          if (!row.open) return;
+          for (const other of list.querySelectorAll("details[open]")) {
+            if (other !== row) other.open = false;
+          }
+        });
+        list.appendChild(row);
+      }
+      skillsSection.appendChild(list);
       details.appendChild(skillsSection);
     }
 

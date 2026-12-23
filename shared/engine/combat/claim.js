@@ -19,6 +19,21 @@ export function getClaimMaxPoints(champion) {
     : CLAIM_MAX_POINTS;
 }
 
+/** Read-only definition for the UI's standard CLAIM action. */
+export function getClaimInspectionSkill(champion) {
+  const isCard = Boolean(champion?.runtime?.cardBattle);
+  const max = getClaimMaxPoints(champion);
+  return {
+    key: CLAIM_ACTION_KEY,
+    name: "CLAIM",
+    priority: isCard ? CARD_CLAIM_PRIORITY : 0,
+    description: isCard ? {
+      en: `Scores 2 points per attached Energy, up to ${max}. Does not consume Energy. Priority +${CARD_CLAIM_PRIORITY}.`,
+      pt: `Marca 2 pontos por Energia anexada, até ${max} pontos. Não consome Energia. Prioridade +${CARD_CLAIM_PRIORITY}.`,
+    } : CLAIM_DESCRIPTION,
+  };
+}
+
 export function getMomentumMilestonePoints(momentumPeak) {
   const peak = Math.max(0, Number(momentumPeak) || 0);
   return CLAIM_MOMENTUM_MILESTONES.filter((milestone) => peak >= milestone).length;

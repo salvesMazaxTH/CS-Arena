@@ -1,7 +1,6 @@
 import {
   CLAIM_ACTION_KEY,
-  CARD_CLAIM_PRIORITY,
-  CLAIM_DESCRIPTION,
+  getClaimInspectionSkill,
 } from "../../shared/engine/combat/claim.js";
 import { getChampionClassKeys } from "../../shared/data/championClasses.js";
 import { getChampionAffinityKeys } from "../../shared/data/championTraits.js";
@@ -2256,16 +2255,8 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
   const skillsBar = document.createElement("div");
   skillsBar.className = "action-bar-skills";
 
-  const cardClaimDescription = cardArena ? {
-    en: "Scores 2 points per attached Energy, up to "+(champion.entityType==="minion"?4:6)+". Does not consume Energy. Priority +"+CARD_CLAIM_PRIORITY+".",
-    pt: "Marca 2 pontos por Energia anexada, até "+(champion.entityType==="minion"?4:6)+" pontos. Não consome Energia. Prioridade +"+CARD_CLAIM_PRIORITY+".",
-  } : CLAIM_DESCRIPTION;
-  const claimSkill = {
-    key: CLAIM_ACTION_KEY,
-    name: "CLAIM",
-    description: cardClaimDescription,
-    priority: cardArena?CARD_CLAIM_PRIORITY:0,
-  };
+  const claimSkill = getClaimInspectionSkill(champion);
+  const cardClaimDescription = claimSkill.description;
 
   const claimBtn = document.createElement("button");
   claimBtn.className = "action-bar-skill-btn claim";
