@@ -24,7 +24,8 @@ function hideOverlay(el) {
 
 import { championDB } from "/shared/data/championDB.js";
 import { makeCardArenaCatalog } from "/shared/data/cardArenaCatalog.js";
-import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics, CARD_BATTLE, cardCopyCount, canPrepareCardEnergyFromView, hasLegalCardPlanningOption } from "/shared/engine/match/CardBattleState.js";
+import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics, CARD_BATTLE, cardCopyCount, canPrepareCardEnergyFromView, hasLegalCardPlanningOption, rotationCandidatesFromView, cardPlayCost } from "/shared/engine/match/CardBattleState.js";
+import { selectTargetOverlay } from "./ui/targeting.js";
 import { CardArenaStore, deckSummary, openCardDeckEditor, renderCardRail, cardMarkup, openCardInspection } from "./ui/cardArenaUI.js";
 import {cardArena,localSolo,dedicatedOnline,onlineEndpoint,guestSession,saveGuestSession,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
 import {createLocalMatchTransport} from "./local/localMatchTransport.js";
@@ -1969,6 +1970,7 @@ socket.on("combatReset", ({ turn = 1, score, checkpoint } = {}) => {
 });
 
 socket.on("turnLocked", () => {
+  pendingRotationSelection?.abort();
   document.getElementById("undo-actions-btn").disabled = true;
   hasConfirmedEndTurn = false;
   isResolvingTurn = true;
@@ -2211,6 +2213,33 @@ function bindActionBarInspection(button, skill, champion) {
   },true);
 }
 
+let pendingRotationSelection=null;
+async function chooseCardRotation(champion){
+  if(pendingRotationSelection||!cardState||hasConfirmedEndTurn||isResolvingTurn||gameEnded)return;
+  const turn=cardState.turn,team=playerTeam,own=cardState.teams.find(t=>t.team===team);
+  const ids=rotationCandidatesFromView(cardState,team,champion.id,cardCatalog);
+  if(!ids.length)return;
+  const controller=new AbortController();pendingRotationSelection=controller;
+  try{
+    const candidate=await selectTargetOverlay(ids.map(id=>({id,name:cardCatalog[id].name})),`Revezar ${champion.name}: escolha quem entra`,{signal:controller.signal,variant:"discard",renderCandidate:card=>{
+      const el=document.createElement("button");el.className="arena-cardface target-discard-card";
+      el.setAttribute("aria-label","Revezar com "+card.name);el.innerHTML=cardMarkup(card.id,{leader:card.id===own.leaderId});
+      el.querySelector(".cardface-cost").textContent=String(cardPlayCost(cardCatalog[card.id],{discountAvailable:own.summonDiscountAvailable}));
+      return el;
+    }});
+    if(!candidate||controller.signal.aborted||turn!==cardState?.turn||team!==playerTeam||hasConfirmedEndTurn||isResolvingTurn||gameEnded||champion.hasActedThisTurn)return;
+    if(rotationCandidatesFromView(cardState,team,champion.id,cardCatalog).includes(candidate.id))socket.emit("prepareCardRotation",{userId:champion.id,cardId:candidate.id});
+  }finally{if(pendingRotationSelection===controller)pendingRotationSelection=null;}
+}
+socket.on("rotationQueued",({userId})=>{
+  const unit=activeChampions.get(userId);if(!unit||unit.team!==playerTeam)return;
+  unit.markActionTaken();unit.updateUI(currentTurn);
+  document.getElementById("undo-actions-btn").disabled=false;
+  // The authoritative card view is sent before the acknowledgement.
+  advanceActionBarSlot(userId);
+});
+socket.on("rotationRejected",message=>combatAnimations.handleActionFailed(message));
+
 function showActionBarSlot({ playerAdvanced = true } = {}) {
   removeActionBar();
   const planningOpen=!hasConfirmedEndTurn&&!isResolvingTurn&&!gameEnded;
@@ -2284,6 +2313,13 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
     energy.dataset.championId=champion.id;
     energy.onclick=()=>{if(requestCardEnergyPreparation(champion))energy.disabled=true;};
     skillsBar.appendChild(energy);
+    if(rotationCandidatesFromView(cardState,playerTeam,champion.id,cardCatalog).length){
+      const rotate=document.createElement("button");rotate.type="button";
+      rotate.className="action-bar-skill-btn action-compact action-rotation";
+      rotate.textContent="↻";rotate.title="Revezamento: escolha um combatente da mão. Prioridade +6; uma vez por turno.";
+      rotate.setAttribute("aria-label","Revezamento");rotate.onclick=()=>chooseCardRotation(champion);
+      skillsBar.appendChild(rotate);
+    }
   }
 
   champion.skills.forEach((skill) => {

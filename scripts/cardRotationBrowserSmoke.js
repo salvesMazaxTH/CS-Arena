@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+import express from "express";
+import path from "node:path";
+const app=express();
+app.get("/config.js",(_req,res)=>res.type("application/javascript").send("window.CSA_CONFIG=Object.freeze({cardArena:true,localPlay:true,standalone:true,onlineServerUrl:''});"));
+app.use("/shared",express.static(path.resolve("shared")));
+app.use(express.static(path.resolve("public")));
+const server=app.listen(0,"127.0.0.1");await new Promise(resolve=>server.once("listening",resolve));
+const browser=await chromium.launch({channel:"chrome",headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+ const errors=[];page.on("pageerror",error=>errors.push(error.message));
+ await page.goto("http://127.0.0.1:"+server.address().port+"/");
+ await page.locator(".hub-team-card").first().waitFor({timeout:20000});
+ await page.locator(".hub-team-card").first().click();await page.locator("#hubPlayAiBtn").click();await page.locator(".hub-team-card").first().click();await page.locator("#hubAiStartBtn").click();
+ await page.locator('#firstChoiceChips [data-champion-key="ronan"]').waitFor({timeout:20000});
+ await page.locator('#firstChoiceChips [data-champion-key="ronan"]').click();await page.locator(".card-inspect-dialog [data-play]").click();
+ await page.locator(".card-prepare").first().waitFor({timeout:20000});
+ const own=page.locator(".arena .team-1 .champion"),out=await own.first().getAttribute("data-champion-id");
+ const end=page.locator("#end-turn-btn");
+ // At least two accessible combatants are needed. Use one legal hand summon.
+ const cards=page.locator('#playerLineupChips button[data-playable=true]:has(.is-unit)');
+ await cards.first().waitFor();await cards.first().tap();await page.locator(".card-inspect-dialog [data-play]").tap();
+ await page.waitForFunction(()=>document.querySelectorAll(".arena .team-1 .champion").length===2);
+ await end.tap();await page.waitForFunction(()=>document.querySelector(".turn-display p")?.textContent.includes("2"),{},{timeout:60000});
+ const rotate=page.getByRole("button",{name:"Revezamento",exact:true});await rotate.waitFor({timeout:25000});
+ const row=await rotate.evaluate(el=>{const r=el.parentElement.getBoundingClientRect();return [...el.parentElement.querySelectorAll("button")].every(b=>{const p=b.getBoundingClientRect();return p.left>=r.left-1&&p.right<=r.right+1})});assert(row,"action bar fits mobile");
+ const pool=page.locator("#playerLineupBanner .card-pool b"),balance=await pool.innerText();
+ await rotate.tap();const picker=page.locator(".targetSelectionOverlay.active");await picker.waitFor();assert((await picker.locator(".target-discard-card").count())>=1);
+ await picker.locator(".target-cancel").tap();assert.equal(await pool.innerText(),balance);
+ await rotate.tap();await picker.waitFor();const chosen=picker.locator(".target-discard-card").first();const incoming=await chosen.getAttribute("data-target-id");await chosen.tap();
+ await page.waitForFunction(id=>[...document.querySelectorAll("#playerLineupChips button[data-id]")].some(el=>el.dataset.id===id && el.title.includes("Revezamento")),incoming);
+ assert.equal(await rotate.count(),0,"another slot cannot rotate in same turn");assert.equal(await own.count(),2,"choice remains pending until lock");
+ await page.locator("#undo-actions-btn").tap();await rotate.waitFor();assert.equal(await pool.innerText(),balance);
+ await rotate.tap();await picker.waitFor();await picker.locator('[data-target-id="'+incoming+'"]').tap();
+ await page.waitForFunction(id=>[...document.querySelectorAll("#playerLineupChips button[data-id]")].some(el=>el.dataset.id===id && el.title.includes("Revezamento")),incoming);
+ await end.tap();await page.waitForFunction(id=>!document.querySelector('.arena .team-1 .champion[data-champion-id="'+id+'"]'),out,{timeout:60000});
+ await page.waitForFunction(()=>document.querySelector(".turn-display p")?.textContent.includes("3"),{},{timeout:60000});
+ assert.equal(await own.count(),2);assert.equal(errors.length,0,JSON.stringify(errors));
+ console.log("PASS real mobile rotation picker, cancel, reserved card, no second choice, undo, correctly timed non-death swap.");
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

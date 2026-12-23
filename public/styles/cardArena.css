@@ -213,3 +213,5 @@
 .card-editor-copy-controls button{display:grid;place-items:center;padding:0;min-height:28px;border:1px solid #89754d;border-radius:5px;background:#25232b;color:#f0d8a7;font-size:17px;font-weight:700;line-height:1;cursor:pointer}
 .card-editor-copy-controls button:disabled{opacity:.33;cursor:default}
 .card-editor-copy-count{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+
+.card-arena-mode .action-bar-skill-btn.action-rotation { flex-basis: 68px; color: #a5e5e2; border-color: #427c82; font-size: 30px; }

@@ -157,7 +157,7 @@ function canConvert(rail){
 function stillValidConversion(selection,rail){
  const own=conversionOwn(rail);
  return canConvert(rail)&&rail.team===selection.team&&rail.view.turn===selection.turn&&
-   (!selection.discardId||canDiscardCardForTactic(own.hand,CONVERSION_CARD,selection.discardId));
+   (!selection.discardId||(selection.discardId!==own.rotation?.cardId&&canDiscardCardForTactic(own.hand,CONVERSION_CARD,selection.discardId)));
 }
 async function playConversionWithTargets(playedIndex){
  const rail=latestRail;
@@ -172,7 +172,7 @@ async function playConversionWithTargets(playedIndex){
    if(index<0)return;
    candidates.splice(index,1);
    const discard=await selectTargetOverlay(
-     candidates.filter(id=>championDB[id]).map(id=>({id,name:championDB[id].name})),
+     candidates.filter(id=>championDB[id]&&id!==own.rotation?.cardId).map(id=>({id,name:championDB[id].name})),
      "Escolha uma carta para descartar — 1/2",
      {signal:controller.signal,variant:"discard",renderCandidate:card=>{
        const button=document.createElement("button");
@@ -248,6 +248,7 @@ export function renderCardRail(view,playerTeam,{opening=false,locked=false,summo
      const id=btn.dataset.id,card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=cardPlayCost(card,{opening,discountAvailable:data.summonDiscountAvailable});
      const shownCost=btn.querySelector(".cardface-cost");if(shownCost)setText(shownCost,String(price));
      btn.title=kind==="tactic"?"Jogar · "+price+" Momentum":opening||price===0?"Invocar gratuitamente":"Invocar · "+price+" Momentum"+(data.summonDiscountAvailable?" (primeira invocação −10)":"");
+     if(data.rotation?.cardId===id)btn.title="Reservada para Revezamento";
      if(emblem&&id===data.activeEmblem)btn.title="Este Emblema já está ativo.";
      const can=!locked&&canPlayCardFromView(view,data.team,id,championDB,{opening});
      const state=String(can);if(btn.dataset.playable!==state)btn.dataset.playable=state;
