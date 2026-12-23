@@ -1,3 +1,25 @@
+ // Three fixed radial palettes; the moving particles differ only in radius and opacity.
+ // Bake at 128px (particle diameter never exceeds 34 CSS px) and reuse the exact stops.
+ const fireSpriteStops = [
+   [[0,"rgba(255,255,200,1)"],[0.3,"rgba(255,220,100,0.9)"],[0.6,"rgba(255,120,0,0.7)"],[1,"rgba(255,50,0,0)"]],
+   [[0,"rgba(255,200,80,1)"],[0.4,"rgba(255,100,0,0.8)"],[1,"rgba(200,0,0,0)"]],
+   [[0,"rgba(255,80,0,1)"],[0.5,"rgba(200,0,0,0.6)"],[1,"rgba(100,0,0,0)"]],
+ ];
+ let fireSprites;
+ function getFireSprites() {
+   return fireSprites ??= fireSpriteStops.map(stops => {
+     const sprite = document.createElement("canvas");
+     sprite.width = sprite.height = 128;
+     const ctx = sprite.getContext("2d");
+     const gradient = ctx.createRadialGradient(64,64,0,64,64,64);
+     for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+     ctx.fillStyle = gradient;
+     ctx.beginPath();
+     ctx.arc(64,64,64,0,Math.PI*2);
+     ctx.fill();
+     return sprite;
+   });
+ }
 export function startFireStance(canvas, data = {}) {
   const ctx = canvas.getContext("2d");
   const mode = data.mode || "fireStanceIdle";
@@ -5,10 +27,15 @@ export function startFireStance(canvas, data = {}) {
 
   let running = true;
   let time = 0;
+  let rafId = 0;
+  const sprites = getFireSprites();
 
   function resize() {
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
+    const w = canvas.offsetWidth;
+    const h = canvas.offsetHeight;
+    if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+      canvas.width = w; canvas.height = h;
+    }
   }
 
   resize();
@@ -58,29 +85,11 @@ export function startFireStance(canvas, data = {}) {
 
   function drawParticles() {
     for (const p of particles) {
-      const alpha = p.life * 0.9;
-      const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
-
-      if (p.life > 0.7) {
-        gradient.addColorStop(0, `rgba(255, 255, 200, ${alpha})`);
-        gradient.addColorStop(0.3, `rgba(255, 220, 100, ${alpha * 0.9})`);
-        gradient.addColorStop(0.6, `rgba(255, 120, 0, ${alpha * 0.7})`);
-        gradient.addColorStop(1, `rgba(255, 50, 0, 0)`);
-      } else if (p.life > 0.4) {
-        gradient.addColorStop(0, `rgba(255, 200, 80, ${alpha})`);
-        gradient.addColorStop(0.4, `rgba(255, 100, 0, ${alpha * 0.8})`);
-        gradient.addColorStop(1, `rgba(200, 0, 0, 0)`);
-      } else {
-        gradient.addColorStop(0, `rgba(255, 80, 0, ${alpha})`);
-        gradient.addColorStop(0.5, `rgba(200, 0, 0, ${alpha * 0.6})`);
-        gradient.addColorStop(1, `rgba(100, 0, 0, 0)`);
-      }
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = gradient;
-      ctx.fill();
+      ctx.globalAlpha = p.life * 0.9;
+      const sprite = sprites[p.life > 0.7 ? 0 : p.life > 0.4 ? 1 : 2];
+      ctx.drawImage(sprite, p.x-p.size, p.y-p.size, p.size*2, p.size*2);
     }
+    ctx.globalAlpha = 1;
   }
 
   // ============================
@@ -166,7 +175,7 @@ export function startFireStance(canvas, data = {}) {
     ctx.restore();
 
     time += 0.016;
-    requestAnimationFrame(render);
+    rafId = requestAnimationFrame(render);
   }
 
   render();
@@ -174,6 +183,8 @@ export function startFireStance(canvas, data = {}) {
   return {
     stop() {
       running = false;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     },
   };

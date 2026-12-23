@@ -11,8 +11,10 @@ export function startDeathsEmbraceMark(canvas) {
     const w = box.clientWidth;
     const h = box.clientHeight;
     if (!w || !h) return;
-    canvas.width = w;
-    canvas.height = h;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
   }
   resize();
   window.addEventListener("resize", resize);

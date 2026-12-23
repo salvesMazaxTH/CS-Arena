@@ -52,6 +52,7 @@ export function ensureStage() {
   renderer.domElement.style.position = "absolute";
   renderer.domElement.style.top = "0";
   renderer.domElement.style.left = "0";
+  renderer.domElement.style.display = "none";
   container.appendChild(renderer.domElement);
 
   const own = { renderer, scene, camera, effects: [], raf: 0, last: 0, lost: false };
@@ -77,6 +78,7 @@ export function ensureStage() {
 
 export function startLoop() {
   if (stage.raf) return;
+  stage.renderer.domElement.style.display = "";
   stage.last = performance.now();
   const frame = (now) => {
     const dt = takeEffectStep(now, stage.last);
@@ -94,6 +96,7 @@ export function startLoop() {
 
     if (stage.effects.length === 0) {
       stage.raf = 0;
+      stage.renderer.domElement.style.display = "none";
       return;
     }
     stage.raf = requestAnimationFrame(frame);

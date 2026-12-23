@@ -41,7 +41,13 @@ export class EffectCanvasBatch {
   // Resizes the shared canvas to also cover `requested`, reusing the same
   // canvas/context so effects already registered keep drawing correctly.
   grow(requested) {
-    this.box = this.box ? unionBox(this.box, requested) : requested;
+    const next = this.box ? unionBox(this.box, requested) : requested;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_EFFECT_DPR);
+    // Multiple hits with the same bounds must not reset the GPU backing store.
+    if (this.canvas && this.box && this.dpr === dpr &&
+        ["x", "y", "width", "height"].every(key => this.box[key] === next[key])) return;
+    this.box = next;
+    this.dpr = dpr;
 
     if (!this.canvas) {
       this.canvas = document.createElement("canvas");
@@ -52,7 +58,6 @@ export class EffectCanvasBatch {
     }
 
     const { x, y, width, height } = this.box;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_EFFECT_DPR);
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
     this.canvas.style.left = `${x}px`;
@@ -88,6 +93,10 @@ export class EffectCanvasBatch {
 
     if (this.effects.length === 0) {
       this.canvas.remove();
+      this.canvas = null;
+      this.ctx = null;
+      this.box = null;
+      this.dpr = null;
       this.looping = false;
       return;
     }

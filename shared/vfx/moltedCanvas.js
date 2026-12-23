@@ -19,8 +19,12 @@ export function startMolted(canvas, data = {}) {
   let last = performance.now();
 
   function resize() {
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
+    const width = canvas.offsetWidth;
+    const height = canvas.offsetHeight;
+    if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+      canvas.width = width;
+      canvas.height = height;
+    }
   }
   resize();
   window.addEventListener("resize", resize);
