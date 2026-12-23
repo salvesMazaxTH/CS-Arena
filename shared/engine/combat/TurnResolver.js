@@ -4,7 +4,7 @@ import { emitCombatEvent } from "./combatEvents.js";
 import { SpawnProtection } from "./spawnProtection.js";
 import { Nothingness } from "./nothingness.js";
 import { energyCost, currentEnergy } from "../match/CardBattleState.js";
-import { CLAIM_ACTION_KEY, getClaimPoints } from "./claim.js";
+import { CLAIM_ACTION_KEY, CARD_CLAIM_PRIORITY, getClaimPoints } from "./claim.js";
 import { snapshotChampions } from "./snapshotChampions.js";
 import { TargetFilter } from "./targetFilter.js";
 import { getBlindMiss } from "../../data/statusEffects/blind.js";
@@ -509,7 +509,7 @@ export class TurnResolver {
     const claimSkill = {
       key: CLAIM_ACTION_KEY,
       name: "CLAIM",
-      priority: 0,
+      priority: this.match.cardBattle ? CARD_CLAIM_PRIORITY : 0,
       targetSpec: [],
     };
 

@@ -92,3 +92,15 @@ for(const key of Object.keys(catalog).filter(k=>catalog[k].cardType==="supporter
  assert.equal(r.executeSkillAction(action,new Map(),ctx()).executed,true,key);
 }
 console.log("PASS all four paid supporter arrivals wait a turn, act afterwards");
+
+import {Action} from "../shared/engine/combat/Action.js";
+{
+ const {match,user,enemy}=fresh();
+ const claim=new Action({userId:user.id,skillKey:"claim",targetIds:{}});
+ const strike=new Action({userId:enemy.id,skillKey:"basic_strike",targetIds:{enemy:user.id}});
+ const block=new Action({userId:enemy.id,skillKey:"total_block",targetIds:{self:enemy.id}});
+ assert.equal(claim.getPriority(match),1);
+ assert(claim.getPriority(match)>strike.getPriority(match));
+ assert(claim.getPriority(match)<block.getPriority(match));
+}
+console.log("PASS CLAIM +1 resolves before priority-zero attacks and after Total Block");

@@ -1,5 +1,6 @@
 import {
   CLAIM_ACTION_KEY,
+  CARD_CLAIM_PRIORITY,
   CLAIM_DESCRIPTION,
 } from "../../shared/engine/combat/claim.js";
 import { getChampionClassKeys } from "../../shared/data/championClasses.js";
@@ -1926,7 +1927,7 @@ socket.on("gameStateUpdate", (gameState) => {
   lastLineupsByTeam = gameState?.lineups ?? {};
   // Repainting here during a resolution would show a death on the banner while
   // the champion is still standing on the board.
-  if (!isResolvingTurn) renderLineupBanners(lastLineupsByTeam);
+  if (!isResolvingTurn && !cardArena) renderLineupBanners(lastLineupsByTeam); // card rail was painted above
   renderPlayerEmblemStrip();
   renderOpponentEmblemStrip();
   combatAnimations.handleGameStateUpdate(gameState);
@@ -2183,13 +2184,14 @@ function showActionBarSlot({ playerAdvanced = true } = {}) {
   skillsBar.className = "action-bar-skills";
 
   const cardClaimDescription = cardArena ? {
-    en: "Scores 2 points per attached Energy, up to "+(champion.entityType==="minion"?4:6)+". Does not consume Energy.",
-    pt: "Marca 2 pontos por Energia anexada, até "+(champion.entityType==="minion"?4:6)+" pontos. Não consome Energia.",
+    en: "Scores 2 points per attached Energy, up to "+(champion.entityType==="minion"?4:6)+". Does not consume Energy. Priority +"+CARD_CLAIM_PRIORITY+".",
+    pt: "Marca 2 pontos por Energia anexada, até "+(champion.entityType==="minion"?4:6)+" pontos. Não consome Energia. Prioridade +"+CARD_CLAIM_PRIORITY+".",
   } : CLAIM_DESCRIPTION;
   const claimSkill = {
     key: CLAIM_ACTION_KEY,
     name: "CLAIM",
     description: cardClaimDescription,
+    priority: cardArena?CARD_CLAIM_PRIORITY:0,
   };
 
   const claimBtn = document.createElement("button");

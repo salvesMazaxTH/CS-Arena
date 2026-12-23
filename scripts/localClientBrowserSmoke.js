@@ -94,8 +94,12 @@ try {
  });
  assert.deepEqual(layers,{above:true,normalPointer:"none"});
  console.log("PASS central combat dialog paints above overlapping field buff indicators.");
+ await page.evaluate(()=>{window.__testHandCard=document.querySelector("#playerLineupChips .arena-cardface");});
  await page.locator(".card-prepare").first().click();
  await page.waitForFunction(()=>document.querySelector("#playerLineupBanner .card-pool b")?.textContent==="0");
+ assert(await page.evaluate(()=>window.__testHandCard===document.querySelector("#playerLineupChips .arena-cardface")&&window.__testHandCard?.isConnected));
+ assert.equal(await page.locator("#playerLineupChips .arena-cardface").first().evaluate(el=>getComputedStyle(el).flexBasis),"128px");
+ console.log("PASS Momentum-only update retains card nodes and 10% larger hand.");
  await page.locator("#skip-slot-btn").click();
  // Advancing the last slot automatically confirms the turn in card mode.
  await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=20,{},{timeout:55000});

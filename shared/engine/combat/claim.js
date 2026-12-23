@@ -1,4 +1,5 @@
 export const CLAIM_ACTION_KEY = "claim";
+export const CARD_CLAIM_PRIORITY = 1;
 export const CLAIM_BASE_POINTS = 1;
 export const CLAIM_MOMENTUM_MILESTONES = [35, 60, 80];
 export const CLAIM_MAX_POINTS = 6;

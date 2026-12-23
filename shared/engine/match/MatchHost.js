@@ -20,7 +20,7 @@ import { Action } from "../../engine/combat/Action.js";
 import { TurnResolver } from "../../engine/combat/TurnResolver.js";
 import { CombatEnvelopeBuilder } from "../../engine/combat/CombatEnvelopeBuilder.js";
 
-import { CLAIM_ACTION_KEY } from "../../engine/combat/claim.js";
+import { CLAIM_ACTION_KEY, CARD_CLAIM_PRIORITY } from "../../engine/combat/claim.js";
 
 import { DamageEvent } from "../../engine/combat/DamageEvent.js";
 import { getHardCCActionDenial } from "../../core/championStatus.js";
@@ -1428,7 +1428,7 @@ function enqueuePlayerAction(playerSlot, { userId, skillKey, targetIds }, reply)
     if (!validateActionIntent(user, null, reply)) return;
 
     const action = new Action({ userId, skillKey, targetIds: {} });
-    action.priority = 0;
+    action.priority = match.cardBattle ? CARD_CLAIM_PRIORITY : 0;
     action.speed = user.Speed;
     action.turn = match.getCurrentTurn();
     action.momentumCost = 0;

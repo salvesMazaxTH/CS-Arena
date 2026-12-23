@@ -1,3 +1,5 @@
+import { CLAIM_ACTION_KEY, CARD_CLAIM_PRIORITY } from "./claim.js";
+
 export class Action {
   constructor({ userId, skillKey, targetIds }) {
     this.userId = userId;
@@ -16,6 +18,7 @@ export class Action {
   }
 
   getPriority(match) {
+    if (this.skillKey === CLAIM_ACTION_KEY && match.cardBattle) return CARD_CLAIM_PRIORITY;
     const skill = this.getSkill(match);
     return skill?.priority ?? 0;
   }

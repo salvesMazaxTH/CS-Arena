@@ -94,38 +94,68 @@ export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
  save.onclick=()=>{const name=panel.querySelector(".card-editor-name").value.trim()||"Novo deck";if(!validateCardDeck([...selected],store.catalog,leaderId).ok)return;const d={id:editing?saved.id:"custom-"+Date.now(),name,leaderId,champions:[...selected],emblems:[]};if(editing)store.custom=store.custom.map(old=>old.id===d.id?d:old);else store.custom.push(d);store.setSelectedId(d.id);panel.close();onSave(d);};
  panel.addEventListener("close",()=>panel.remove(),{once:true});refresh();panel.showModal();
 }
+// Keep visible card DOM nodes and decoded images alive across snapshots. A
+// Momentum change normally only toggles playable state, not the hand itself.
+const railCache=new WeakMap();
+function setHTMLWhenChanged(el,html){
+ const prev=railCache.get(el);
+ if(prev?.html===html&&prev.first===el.firstChild)return;
+ el.innerHTML=html;railCache.set(el,{html,first:el.firstChild});
+}
 export function renderCardRail(view,playerTeam,{opening=false,locked=false,summon}={}){
  if(!view||!playerTeam)return;
  const own=view.teams.find(t=>t.team===playerTeam),opp=view.teams.find(t=>t.team!==playerTeam);
  for(const [side,data] of [["player",own],["opponent",opp]]){
   const local=side==="player",banner=document.getElementById(side+"LineupBanner"),chips=document.getElementById(side+"LineupChips");
-  if(!banner||!data)continue;
+  if(!banner||!data||!chips)continue;
   banner.classList.remove("hidden");banner.setAttribute("aria-hidden","false");banner.classList.add("card-arena-rail");
   const value=view.momentum[data.team-1]||0;
-  banner.querySelector(".lineup-banner-title").innerHTML='<span>'+(local?"SUA MÃO":"MÃO ADVERSÁRIA")+' · '+data.handCount+'</span><span class="card-deck-counter" title="Cartas restantes">▤ '+data.deckCount+'</span><span class="card-pool" title="Momentum compartilhado"><b>'+value+'</b> / '+view.momentumCap+'<i style="width:'+(100*value/view.momentumCap)+'%"></i></span>';
+  const header=banner.querySelector(".lineup-banner-title");
+  if(!header.querySelector(".card-pool b")){
+   header.innerHTML='<span></span><span class="card-deck-counter" title="Cartas restantes"></span><span class="card-pool" title="Momentum compartilhado"><b></b> <span></span><i></i></span>';
+  }
+  const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+  setText(header.firstElementChild,(local?"SUA MÃO":"MÃO ADVERSÁRIA")+" · "+data.handCount);
+  setText(header.querySelector(".card-deck-counter"),"▣ "+data.deckCount);
+  setText(header.querySelector(".card-pool b"),String(value));
+  setText(header.querySelector(".card-pool span"),"/ "+view.momentumCap);
+  const width=(100*value/view.momentumCap)+"%";const fill=header.querySelector(".card-pool i");
+  if(fill.style.width!==width)fill.style.width=width;
   chips.classList.add("card-arena-hand");
-  if(local)chips.innerHTML=(data.hand||[]).map(id=>{
-   const card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=emblem?20:kind==="supporter"?10:kind==="champion"?15:card.cost??0;
-   const can=opening?kind!=="tactic":(!locked&&view.turn>0&&(emblem||conversion&&data.hand.length>1&&data.field.length>0||kind!=="tactic"&&data.field.length<4)&&value>=price);
-   return '<button type="button" class="arena-cardface" data-id="'+id+'" '+(can?'data-playable="true"':'data-playable="false"')+' title="'+(opening?"Entrada gratuita":"Invocar · "+price+" Momentum")+'">'+cardMarkup(id,{cost:!opening,leader:id===data.leaderId})+'</button>';
-  }).join("")||'<span class="card-empty">Mão vazia</span>';
-  else chips.innerHTML=Array.from({length:data.handCount},()=>'<div class="arena-cardback" aria-label="Carta oculta"><span>✦</span></div>').join("")||'<span class="card-empty">Mão vazia</span>';
+  const cardsInHand=data.hand||[];
+  if(local){
+   const signature=JSON.stringify([opening,data.leaderId,cardsInHand]);
+   const old=railCache.get(chips);
+   if(old?.signature!==signature||old.first!==chips.firstChild){
+    chips.innerHTML=cardsInHand.map(id=>{
+      const card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",price=emblem?20:kind==="supporter"?10:kind==="champion"?15:card.cost??0;
+      return '<button type="button" class="arena-cardface" data-id="'+escapeHtml(id)+'" title="'+(opening?"Entrada gratuita":"Invocar · "+price+" Momentum")+'">'+cardMarkup(id,{cost:!opening,leader:id===data.leaderId})+'</button>';
+    }).join("")||'<span class="card-empty">Mão vazia</span>';
+    railCache.set(chips,{signature,first:chips.firstChild});
+   }
+  }else setHTMLWhenChanged(chips,Array.from({length:data.handCount},()=>'<div class="arena-cardback" aria-label="Carta oculta"><span>?</span></div>').join("")||'<span class="card-empty">Mão vazia</span>');
   let active=banner.querySelector(".card-active-emblem");
   if(!active){active=document.createElement("div");active.className="card-active-emblem";banner.appendChild(active);}
-  active.textContent=data.activeEmblem?"✦ "+(championDB[data.activeEmblem]?.name||"Emblema ativo"):"◇ Emblema vazio";
   active.classList.toggle("is-filled",!!data.activeEmblem);
-  if(data.activeEmblem){const card=championDB[data.activeEmblem];active.innerHTML='<img src="'+escapeHtml(cardArt(data.activeEmblem))+'" alt=""><span>'+escapeHtml(card?.name||"Emblema ativo")+'</span>';active.onclick=()=>openCardInspection(data.activeEmblem);}
-  else active.onclick=null;
+  if(data.activeEmblem){
+   const card=championDB[data.activeEmblem];
+   setHTMLWhenChanged(active,'<img src="'+escapeHtml(cardArt(data.activeEmblem))+'" alt=""><span>'+escapeHtml(card?.name||"Emblema ativo")+'</span>');
+   active.onclick=()=>openCardInspection(data.activeEmblem);
+  }else {setHTMLWhenChanged(active,"◇ Emblema vazio");active.onclick=null;}
   if(local){
    const cards=[...chips.querySelectorAll("button[data-id]")], count=cards.length;
-   const overlap=count<=4?18:Math.min(52,18+(count-4)*9);
-   chips.style.setProperty("--hand-overlap",overlap+"px");
+   const overlap=count<=4?20:Math.min(57,20+(count-4)*10);
+   const setStyle=(el,key,val)=>{if(el.style.getPropertyValue(key)!==val)el.style.setProperty(key,val);};
+   setStyle(chips,"--hand-overlap",overlap+"px");
    cards.forEach((btn,i)=>{
+     const id=btn.dataset.id,card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=emblem?20:kind==="supporter"?10:kind==="champion"?15:card.cost??0;
+     const can=opening?kind!=="tactic":(!locked&&view.turn>0&&(emblem||conversion&&cardsInHand.length>1&&data.field.length>0||kind!=="tactic"&&data.field.length<4)&&value>=price);
+     const state=String(can);if(btn.dataset.playable!==state)btn.dataset.playable=state;
      const offset=count<=1?0:(i-(count-1)/2)/((count-1)/2);
-     btn.style.setProperty("--fan-angle",(offset*5).toFixed(2)+"deg");
-     btn.style.setProperty("--fan-y",(Math.abs(offset)*7).toFixed(1)+"px");
-     btn.style.setProperty("--fan-z",String(i+1));
-     btn.onclick=()=>openCardInspection(btn.dataset.id,{leader:btn.dataset.id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:data.hand,field:data.field,onPlay:choices=>summon(btn.dataset.id,choices)});
+     setStyle(btn,"--fan-angle",(offset*5).toFixed(2)+"deg");
+     setStyle(btn,"--fan-y",(Math.abs(offset)*7).toFixed(1)+"px");
+     setStyle(btn,"--fan-z",String(i+1));
+     btn.onclick=()=>openCardInspection(id,{leader:id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:cardsInHand,field:data.field,onPlay:choices=>summon(id,choices)});
    });
   }
  }

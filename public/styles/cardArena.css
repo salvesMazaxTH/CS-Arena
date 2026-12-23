@@ -134,7 +134,7 @@
   overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#a27e47 transparent;
 }
 .card-arena-mode #playerLineupBanner .card-arena-hand .arena-cardface{
-  flex-basis:116px;margin-inline-start:calc(-1 * var(--hand-overlap,18px));
+  flex-basis:128px;margin-inline-start:calc(-1 * var(--hand-overlap,18px));
   transform-origin:50% 92%;transform:translateY(var(--fan-y,0px)) rotate(var(--fan-angle,0deg));
   z-index:var(--fan-z,1);transition:transform .16s ease,filter .16s;box-shadow:0 7px 15px #000a;
 }
