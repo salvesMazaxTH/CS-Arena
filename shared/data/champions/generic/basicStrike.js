@@ -1,3 +1,4 @@
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 // Centralized Basic Strike (global melee)
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 
@@ -31,4 +32,5 @@ const basicStrike = {
   },
 };
 
+withDescriptionParts(basicStrike, {"en": "A direct blow exploits an opening.", "pt": "Um golpe direto aproveita uma brecha."}, function(){return {en:`Deals physical damage equal to ${this.bf}% of Attack + ${this.bonusDamage} bonus damage.`,pt:`Causa dano físico igual a ${this.bf}% do Ataque + ${this.bonusDamage} de dano bônus.`};});
 export default basicStrike;

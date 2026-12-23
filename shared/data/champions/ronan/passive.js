@@ -1,3 +1,4 @@
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 import { formatChampionName } from "../../../ui/formatters.js";
 
 export const FIXATION_DURATION = 2;
@@ -44,7 +45,7 @@ export function fixateOn(owner, enemy, duration, context, { chosen = false } = {
   return applied;
 }
 
-export default {
+const ronanPassive = {
   key: "short_fuse",
   name: "Short Fuse",
 
@@ -164,3 +165,6 @@ export default {
     };
   },
 };
+
+withDescriptionParts(ronanPassive, {"en": "Ronan carries Ignisar's blood and none of Ignisar's patience.", "pt": "Ronan tem o sangue de Ignisar nas veias — a paciência, essa ele nunca herdou."}, function(){return {en:`When wounded, gains +${this.attackPerHitTaken} Attack; every ${this.hitsDealtPerGain} hits dealt grants +${this.attackPerHitsDealt} Attack, up to +${this.maxAttackBonus} total. Healing reduces this bonus by ${this.attackLostOnHeal}. The last enemy to wound him Taunts him for ${FIXATION_DURATION} turns; while fixated, deals ${this.fixationBonusPercent}% more damage to that enemy. A fixation he chooses cannot be replaced until it expires.`,pt:`Ao ser ferido, recebe +${this.attackPerHitTaken} de Ataque; a cada ${this.hitsDealtPerGain} golpes desferidos, recebe +${this.attackPerHitsDealt}, até +${this.maxAttackBonus} no total. Ser curado reduz o bônus em ${this.attackLostOnHeal}. O último inimigo que o feriu o Provoca por ${FIXATION_DURATION} turnos; enquanto estiver fixado, causa ${this.fixationBonusPercent}% mais dano a esse inimigo. Uma fixação escolhida por ele não pode ser substituída antes de expirar.`};});
+export default ronanPassive;

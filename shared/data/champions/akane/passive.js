@@ -1,6 +1,7 @@
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 import { formatChampionName } from "../../../ui/formatters.js";
 
-export default {
+const akanePassive = {
   key: "violet_severance",
   name: "Violet Severance",
 
@@ -47,3 +48,6 @@ export default {
     };
   },
 };
+
+withDescriptionParts(akanePassive, {"en": "Akane studies her opponent's armor.", "pt": "Akane estuda a armadura do oponente."}, function(){return {en:`Against a target with at least ${this.minDefense} base Defense, her hit is always critical and ignores ${this.piercingPercentage}% of Defense. Otherwise uses normal Critical chance.`,pt:`Contra um alvo com pelo menos ${this.minDefense} de Defesa base, seu golpe sempre é crítico e ignora ${this.piercingPercentage}% da Defesa. Caso contrário, usa a chance normal de Crítico.`};});
+export default akanePassive;

@@ -165,13 +165,13 @@ const akaneSkills = [
 
 applyDescriptionParts(akaneSkills, {
   violet_slash: {
-    mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack. On connection, applies ${this.bleedingStacks} Bleeding stack.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se acertar, aplica ${this.bleedingStacks} acúmulo de Sangramento.`}; }
+    flavor: {"en": "Akane unsheathes a single katana and draws it across her target in one clean violet arc.", "pt": "Akane desembainha uma única katana e traça um arco violeta antes que o corte seja sentido."}, mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack. On connection, applies ${this.bleedingStacks} Bleeding stack.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque. Se acertar, aplica ${this.bleedingStacks} acúmulo de Sangramento.`}; }
   },
   bloodbath: {
-    mechanics() { return {en: `Gain +${this.lifeStealBuff} percentage points of Life Steal for ${this.buffDuration} turns. The first hit while active gains bonus damage equal to ${this.edgeDamagePercent}% of Attack.`, pt: `Recebe +${this.lifeStealBuff} pontos percentuais de Roubo de Vida por ${this.buffDuration} turnos. O primeiro golpe durante o efeito recebe dano bônus igual a ${this.edgeDamagePercent}% do Ataque.`}; }
+    flavor: {"en": "The demon beneath Akane's calm surfaces to feed.", "pt": "O demônio sob a calma de Akane emerge para se alimentar."}, mechanics() { return {en: `Gain +${this.lifeStealBuff} percentage points of Life Steal for ${this.buffDuration} turns. The first hit while active gains bonus damage equal to ${this.edgeDamagePercent}% of Attack.`, pt: `Recebe +${this.lifeStealBuff} pontos percentuais de Roubo de Vida por ${this.buffDuration} turnos. O primeiro golpe durante o efeito recebe dano bônus igual a ${this.edgeDamagePercent}% do Ataque.`}; }
   },
   violet_onslaught: {
-    mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. After resolving, discard 1 attached Energy.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Após resolver, descarta 1 Energia anexada.`}; }
+    flavor: {"en": "Both katanas move in a furious, perfectly synchronized cadence.", "pt": "As duas katanas se movem numa cadência furiosa e perfeitamente sincronizada."}, mechanics() { return {en: `Deals physical damage equal to ${this.bf}% of Attack to the chosen enemy. After resolving, discard 1 attached Energy.`, pt: `Causa dano físico igual a ${this.bf}% do Ataque ao inimigo escolhido. Após resolver, descarta 1 Energia anexada.`}; }
   }
 });
 

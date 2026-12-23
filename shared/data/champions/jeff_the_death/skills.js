@@ -1,3 +1,4 @@
+import { applyDescriptionParts } from "../../../ui/descriptionText.js";
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 import { SkillHits } from "../../../engine/combat/SkillHits.js";
 import { formatChampionName } from "../../../ui/formatters.js";
@@ -349,4 +350,18 @@ const jeffTheDeathSkills = [
   },
 ];
 
+applyDescriptionParts(jeffTheDeathSkills, {
+  funeral_strike: {
+    flavor: {en:"Jeff swings like a man already dead — because he has been, more than once.",pt:"Jeff golpeia como um homem já morto — porque já foi, mais de uma vez."},
+    mechanics(){return {en:`Deals physical damage equal to ${this.bf}% of Attack, ignoring ${this.piercingPercentage}% of Defense. If Jeff has died before, also hits adjacent enemies for ${this.adjacentBF}% of Attack each with the same piercing.`,pt:`Causa dano físico igual a ${this.bf}% do Ataque, ignorando ${this.piercingPercentage}% da Defesa. Se Jeff já morreu antes, atinge também os inimigos adjacentes com ${this.adjacentBF}% do Ataque em cada um, com a mesma perfuração.`};}
+  },
+  deaths_embrace: {
+    flavor: {en:"Death picks a name and waits to see if it holds.",pt:"A Morte escolhe um nome e espera para ver se ele se confirma."},
+    mechanics(){return {en:`Deals magical damage equal to ${this.bf}% of Attack. On a hit, marks the target for ${this.markDuration} turns; at each subsequent turn start, it takes Absolute damage equal to ${this.punishPercent*100}% of its current HP. Reapplication refreshes the mark instead of stacking.`,pt:`Causa dano mágico igual a ${this.bf}% do Ataque. Se acertar, marca o alvo por ${this.markDuration} turnos; no início de cada turno subsequente, ele sofre dano Absoluto igual a ${this.punishPercent*100}% do HP atual. Reaplicar renova a marca em vez de acumulá-la.`};}
+  },
+  deaths_inevitability: {
+    flavor: {en:"Some verdicts don't wait for a killing blow — Jeff has already signed this one.",pt:"Alguns vereditos não esperam pelo golpe final — Jeff já assinou este."},
+    mechanics(){return {en:`Deals magical damage equal to ${this.bf}% of Attack. On a hit, marks the target. At the start of the next turn, if its HP is at or below ${this.threshold*100}% of Max HP, executes it. The mark expires after the check.`,pt:`Causa dano mágico igual a ${this.bf}% do Ataque. Se acertar, marca o alvo. No início do próximo turno, se o HP dele estiver em ${this.threshold*100}% ou menos do HP Máximo, executa-o. A marca expira após essa verificação.`};}
+  }
+});
 export default jeffTheDeathSkills;

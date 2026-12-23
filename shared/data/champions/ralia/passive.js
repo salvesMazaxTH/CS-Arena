@@ -1,4 +1,5 @@
-export default {
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
+const raliaPassive = {
   key: "disdain",
   name: "Disdain",
   description() {
@@ -26,3 +27,6 @@ export default {
     };
   },
 };
+
+withDescriptionParts(raliaPassive, {"en": "Rália gives fortune no credit.", "pt": "Rália não dá crédito algum à sorte."}, function(){return {en:"Critical hits against Rália are converted into ordinary hits.",pt:"Acertos Críticos contra Rália são convertidos em golpes comuns."};});
+export default raliaPassive;

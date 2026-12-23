@@ -4,7 +4,7 @@ import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics,cardPlayCost
 import { cardArenaDecks } from "/shared/data/cardArenaCatalog.js";
 import { escapeHtml } from "/shared/ui/formatters.js";
 import { Champion } from "/shared/core/Champion.js";
-import { resolveText } from "/shared/i18n/locale.js";
+import { descriptionParts, narrativeMarkup, installDescriptionMode } from "./descriptionMode.js";
 export class CardArenaStore {
  constructor(catalog){this.catalog=catalog;this.userId=null;this.custom=[];this.selectedId=null;try{const v=JSON.parse(localStorage.getItem("csa.card.arena.decks")||"{}");this.custom=Array.isArray(v.custom)?v.custom.filter(d=>d.champions?.every(id=>Boolean(catalog[id]))):[];this.selectedId=v.selectedId??null;}catch{}}
  getPrebuilt(){return cardArenaDecks(this.catalog);}
@@ -37,14 +37,12 @@ export function cardMarkup(key,{cost=true,leader=false}={}){
  const title=leader?"LÍDER":emblem?"TÁTICA – EMBLEMA":kindLabel(kind);
  return '<span class="csa-card-frame '+(unit?'is-unit':'is-tactic')+'" style="--card-top:'+palette[0]+';--card-bottom:'+second[1]+';--card-trim:'+palette[2]+'"><span class="cardface-name">'+escapeHtml(c.name)+'</span>'+(cost?'<span class="cardface-cost" title="Custo de invocação">'+(emblem?20:kind==="supporter"?10:kind==="champion"?15:c.cost??"?")+'</span>':"")+'<span class="cardface-art"><img src="'+escapeHtml(cardArt(key))+'" alt=""></span><span class="cardface-type">'+escapeHtml(title)+'</span><span class="cardface-rules">'+(unit?'<span class="cardface-stats">'+iconStats(c)+'</span><span class="cardface-rule-label">'+escapeHtml(c.passive?.name||"Habilidades")+'</span>':escapeHtml(c.faceText??(emblem?"Emblema permanente":"Tática")))+'</span></span>';
 }
-function descriptionText(entry,unit){
- if(!entry)return "";
- try{
-   const description=entry.mechanicsDescription??entry.description;
-   const raw=typeof description==="function"?description.call(entry,unit):description;
-   const value=resolveText(raw??"","pt");
-   return String(value??"").replace(/<[^>]*>/g,"").trim();
- }catch{return "Descrição indisponível nesta prévia."}
+function inspectionDescription(entry,unit,fallback){
+ try {
+   const {mechanics,flavor}=descriptionParts(entry,unit,"pt");
+   const plain=mechanics.replace(/<[^>]*>/g,"").trim();
+   return narrativeMarkup(flavor.replace(/<[^>]*>/g,""))+'<p>'+escapeHtml(plain||fallback)+'</p>';
+ }catch{return '<p>Descrição indisponível nesta prévia.</p>'}
 }
 export function openCardInspection(key,{leader=false,opening=false,canPlay=false,playPrice=null,onPlay=null}={}){
  const c=championDB[key];if(!c)return;
@@ -52,16 +50,17 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
  const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic";
  const data=unit?Champion.fromBaseData({...c,skills:ensureCombatantBasics(c.skills)}, "inspect",1):null;
  const skillRows=unit?data.skills.map(skill=>{
-   const cost=energyCost(skill),description=descriptionText(skill,data);
-   return '<article class="card-inspect-skill"><header><strong>'+escapeHtml(skill.name||skill.key)+'</strong><span>'+(Number.isFinite(cost)?cost+' Energia':'Não adaptada')+'</span></header><p>'+escapeHtml(description||"Sem descrição cadastrada.")+'</p></article>';
+   const cost=energyCost(skill),description=inspectionDescription(skill,data,"Sem descrição cadastrada.");
+   return '<article class="card-inspect-skill"><header><strong>'+escapeHtml(skill.name||skill.key)+'</strong><span>'+(Number.isFinite(cost)?cost+' Energia':'Não adaptada')+'</span></header>'+description+'</article>';
  }).join(""):"";
  const statList=unit?statDefs.map(([key,label])=>'<div><i>'+statIcon(key)+'</i><span>'+label+'</span><b>'+escapeHtml(c[key]??0)+'</b></div>').join(""):"";
  const extras=unit?[["Evasão","Evasion"],["Crítico","Critical"],["Roubo de Vida","LifeSteal"]].filter(([,k])=>Number(c[k])!==0&&c[k]!=null).map(([label,k])=>'<span>'+label+' '+escapeHtml(c[k])+'%</span>').join(""):"";
- const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong><p>'+escapeHtml(descriptionText(c.passive,data)||"Nenhuma passiva.")+'</p></article>':"";
+ const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong>'+inspectionDescription(c.passive,data,"Nenhuma passiva.")+'</article>':"";
  const dialog=document.createElement("dialog");dialog.className="card-inspect-dialog";
  const price=playPrice??cardPlayCost(c,{opening});
  const emblemRules=emblem?'<small class="card-inspect-emblem-rule">Apenas 1 Emblema ativo. Ao ativar outro, o anterior retorna à mão. Não é possível ativar uma cópia idêntica ao Emblema ativo.</small>':"";
- dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema permanente.":"Tática."))+'</p>'+emblemRules+'</article>')+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening||unit&&price===0?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
+ dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><div class="card-inspect-tools"><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill">'+inspectionDescription(c,null,emblem?"Emblema permanente.":"Tática.")+emblemRules+'</article>')+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening||unit&&price===0?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
+ installDescriptionMode(dialog,dialog.querySelector(".card-inspect-tools"));
  document.body.append(dialog);dialog.querySelector("[data-close]").onclick=()=>dialog.close();
  dialog.querySelector("[data-play]")?.addEventListener("click",()=>{if(!canPlay)return;dialog.close();onPlay?.();});
  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
@@ -101,9 +100,11 @@ export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
      const disabled=limit===1?!chosen&&addDisabled:addDisabled;
      const incompatible=chosen&&!cardFitsDomains(store.catalog[id],domains);
      const cardButton='<button type="button" data-id="'+escapeHtml(id)+'" class="arena-cardface '+(chosen?"selected":"")+(id===leaderId?" is-leader":"")+(incompatible?" domain-incompatible":"")+'" '+(disabled?'disabled title="Não pode adicionar mais cópias para estes domínios ou deck cheio"':'')+'>'+cardMarkup(id,{leader:id===leaderId})+'</button>';
-     if(limit===1)return cardButton;
      const name=escapeHtml(store.catalog[id].name);
-     return '<div class="card-editor-copy-tile">'+cardButton+
+     const inspectButton='<button type="button" class="card-editor-inspect" data-inspect="'+escapeHtml(id)+'" aria-label="Ver detalhes de '+name+'" title="Ver detalhes">ⓘ</button>';
+     const inspectable='<div class="card-editor-inspect-wrap">'+cardButton+inspectButton+'</div>';
+     if(limit===1)return inspectable;
+     return '<div class="card-editor-copy-tile">'+inspectable+
        '<div class="card-editor-copy-controls"><button type="button" data-remove-copy="'+escapeHtml(id)+'" aria-label="Remover uma cópia de '+name+'" '+(!count?"disabled":"")+'>−</button><span class="card-editor-copy-count" aria-label="'+count+' de 2 cópias">'+count+'/2</span><button type="button" data-add-copy="'+escapeHtml(id)+'" aria-label="Adicionar uma cópia de '+name+'" '+(addDisabled?"disabled":"")+'>+</button></div></div>';
    }).join("");
    const other=[...selected].filter(id=>cardKind(store.catalog[id])!=="champion").length,valid=validateCardDeck([...selected],store.catalog,leaderId,domains),dc=checkCardDomains([...selected],store.catalog,leaderId,domains,{allowPartial:true});
@@ -116,6 +117,8 @@ export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
    refresh();
  }));
  grid.addEventListener("click",e=>{
+   const info=e.target.closest("[data-inspect]");
+   if(info){openCardInspection(info.dataset.inspect,{leader:info.dataset.inspect===leaderId});return;}
    const minus=e.target.closest("[data-remove-copy]");
    if(minus){
      const index=selected.indexOf(minus.dataset.removeCopy);

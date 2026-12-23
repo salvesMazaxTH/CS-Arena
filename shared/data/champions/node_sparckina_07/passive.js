@@ -98,7 +98,7 @@ const nodePassive = {
   },
 };
 
-withDescriptionParts(nodePassive,null,function(){return {
+withDescriptionParts(nodePassive, {"en": "A current never stops running through Node-SPARCKINA-07's frame.", "pt": "O chassi de Node-SPARCKINA-07 vive percorrido por corrente elétrica."},function(){return {
  en:`At the start of each turn, permanently gains ${this.speedBuff}% Speed. Whenever it deals damage, has a ${this.paralyzeChance}% chance to apply Paralyzed for ${this.paralyzeDuration} turns. After CLAIM, the next damaging hit this turn or the next applies Paralyzed with certainty.`,
  pt:`No início de cada turno, ganha ${this.speedBuff}% de Velocidade permanentemente. Sempre que causa dano, tem ${this.paralyzeChance}% de chance de aplicar Paralisado por ${this.paralyzeDuration} turnos. Após CLAIM, o próximo golpe que causar dano neste turno ou no próximo aplica Paralisado com certeza.`
 };});

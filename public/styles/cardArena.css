@@ -215,3 +215,7 @@
 .card-editor-copy-count{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 
 .card-arena-mode .action-bar-skill-btn.action-rotation { flex-basis: 68px; color: #a5e5e2; border-color: #427c82; font-size: 30px; }
+
+.card-editor-inspect-wrap{position:relative;min-width:0;align-self:start}
+.card-editor-inspect{position:absolute;bottom:5px;right:5px;border:1px solid #b99b68;border-radius:50%;background:#17171ee8;color:#f4dfb1;width:26px;height:26px;display:grid;place-items:center;cursor:pointer;font-size:17px;line-height:1;z-index:2;padding:0;box-shadow:0 1px 5px #0008}
+.card-editor-inspect:focus-visible{outline:2px solid #ffe2a9;outline-offset:2px}

@@ -16,6 +16,7 @@ import { StatusEffectsRegistry } from "../../../shared/data/statusEffects/effect
 import { EMBLEMS } from "../../../shared/data/emblems/index.js";
 import { championDB } from "../../../shared/data/championDB.js";
 import { getPercentDamageReductionCap } from "../../../shared/core/championCombat.js";
+import { descriptionParts, narrativeMarkup, installDescriptionMode } from "./descriptionMode.js";
 
 /**
  * Hover/touch overlays: skill tooltips (with glossary), the champion portrait
@@ -163,13 +164,8 @@ export function createOverlays({
   // --- Skill overlay ---
 
   // Shared read-only skill content, used by the action tooltip and inspection.
-  function renderSkillDetails(skill, champion, { includeTitle = true } = {}) {
-    const rawDesc = resolveText(
-      typeof skill.description === "function"
-        ? skill.description(champion)
-        : skill.description || "",
-      getLocale(),
-    );
+  function renderSkillDetails(skill, champion, { includeTitle = true, includeNarrative = false } = {}) {
+    const {mechanics:rawDesc,flavor}=descriptionParts(skill,champion,getLocale());
 
     const parsedDesc = renderGlossaryStatusEffects(rawDesc);
     // A form-shifting skill declares bf(champion) instead of a number.
@@ -286,6 +282,7 @@ export function createOverlays({
     parsedDesc
       ? `
         <div class="skill-overlay-desc">
+          ${includeNarrative ? narrativeMarkup(flavor) : ""}
           ${toParagraphs(parsedDesc)}
         </div>
       `
@@ -766,12 +763,7 @@ export function createOverlays({
     const passive = champion?.passive;
     const passiveName = passive?.name ? `PASSIVE — ${passive.name}` : "PASSIVE";
 
-    const rawPassiveDesc = resolveText(
-      typeof passive?.description === "function"
-        ? passive.description(champion)
-        : passive?.description || "",
-      getLocale(),
-    );
+    const {mechanics:rawPassiveDesc,flavor:passiveFlavor}=descriptionParts(passive,champion,getLocale());
 
     const parsedPassiveDesc = renderGlossaryStatusEffects(rawPassiveDesc);
     const passiveGlossaryKeys = extractGlossaryKeys(rawPassiveDesc);
@@ -783,6 +775,7 @@ export function createOverlays({
       <h4 class="portrait-overlay-passive-name">
         ${escapeHtml(passiveName)}
       </h4>
+      ${narrativeMarkup(passiveFlavor)}
       <p class="portrait-overlay-passive-desc">
         ${toParagraphs(parsedPassiveDesc)}
       </p>
@@ -794,7 +787,7 @@ export function createOverlays({
     details.classList.add("portrait-overlay-details");
     details.innerHTML = `
     <div class="portrait-overlay-details-content">
-      <h3 class="portrait-overlay-details-title">Passive</h3>
+      <div class="portrait-description-tools"><h3 class="portrait-overlay-details-title">${getLocale()==="pt"?"Passiva":"Passive"}</h3></div>
       <div class="portrait-overlay-passive-list">
         ${passiveItemHtml}
       </div>
@@ -866,7 +859,7 @@ export function createOverlays({
         summary.innerHTML = `<span class="portrait-skill-name">${escapeHtml(skill.name || skill.key)}</span><span class="portrait-skill-cost">${escapeHtml(costLabel)}</span><span class="portrait-skill-chevron" aria-hidden="true"></span>`;
         const body = document.createElement("div");
         body.className = "portrait-skill-body";
-        const { markup, glossaryKeys } = renderSkillDetails(skill, champion, { includeTitle: false });
+        const { markup, glossaryKeys } = renderSkillDetails(skill, champion, { includeTitle: false, includeNarrative: true });
         body.innerHTML = markup;
         if (glossaryKeys.length) {
           const glossary = renderGlossaryPanel(glossaryKeys);
@@ -885,6 +878,7 @@ export function createOverlays({
       details.appendChild(skillsSection);
     }
 
+    installDescriptionMode(overlay,details.querySelector(".portrait-description-tools"),getLocale());
     overlay.appendChild(renderModifierLedger(champion));
 
     // Close when clicking on the backdrop

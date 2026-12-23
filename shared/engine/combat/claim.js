@@ -27,10 +27,12 @@ export function getClaimInspectionSkill(champion) {
     key: CLAIM_ACTION_KEY,
     name: "CLAIM",
     priority: isCard ? CARD_CLAIM_PRIORITY : 0,
-    description: isCard ? {
+    flavorText: isCard ? {en:"Stored Energy becomes glory for the team.",pt:"A Energia guardada se converte em glória para a equipe."} : null,
+    mechanicsDescription: isCard ? {
       en: `Scores 2 points per attached Energy, up to ${max}. Does not consume Energy. Priority +${CARD_CLAIM_PRIORITY}.`,
       pt: `Marca 2 pontos por Energia anexada, até ${max} pontos. Não consome Energia. Prioridade +${CARD_CLAIM_PRIORITY}.`,
     } : CLAIM_DESCRIPTION,
+    get description() { return this.mechanicsDescription; },
   };
 }
 

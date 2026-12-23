@@ -132,8 +132,8 @@ const nodeSparckina07Skills = [
 ];
 
 applyDescriptionParts(nodeSparckina07Skills,{
-  sparkling_slash:{mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack to the chosen enemy.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque ao inimigo escolhido.`};}},
-  radiant_rush:{mechanics(){return {en:`Permanently gains +${this.speedBuff} Speed, then gains permanent Evasion equal to ${this.evasionPercent}% of its increased Speed.`,pt:`Recebe +${this.speedBuff} de Velocidade permanentemente, depois recebe Esquiva permanente igual a ${this.evasionPercent}% de sua Velocidade já aumentada.`};}},
-  radiant_burst:{mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack. On connection, applies Paralyzed for ${this.paralyzeDuration} turns.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos.`};}}
+  sparkling_slash:{flavor: {"en": "Node-SPARCKINA-07 carves a live arc through its target.", "pt": "Node-SPARCKINA-07 traça um arco eletrificado através de seu alvo."}, mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack to the chosen enemy.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque ao inimigo escolhido.`};}},
+  radiant_rush:{flavor: {"en": "Node overclocks its drive and blurs into motion.", "pt": "Node sobrecarrega seu motor e torna-se um vulto em movimento."}, mechanics(){return {en:`Permanently gains +${this.speedBuff} Speed, then gains permanent Evasion equal to ${this.evasionPercent}% of its increased Speed.`,pt:`Recebe +${this.speedBuff} de Velocidade permanentemente, depois recebe Esquiva permanente igual a ${this.evasionPercent}% de sua Velocidade já aumentada.`};}},
+  radiant_burst:{flavor: {"en": "Node dumps its whole charge at once.", "pt": "Node descarrega toda a sua carga de uma vez."}, mechanics(){return {en:`Deals magical Lightning damage equal to ${this.bf}% of Attack. On connection, applies Paralyzed for ${this.paralyzeDuration} turns.`,pt:`Causa dano mágico de Relâmpago igual a ${this.bf}% do Ataque. Se acertar, aplica Paralisado por ${this.paralyzeDuration} turnos.`};}}
 });
 export default nodeSparckina07Skills;

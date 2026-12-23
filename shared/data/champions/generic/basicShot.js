@@ -1,3 +1,4 @@
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 // Centralized Basic Shot (global ranged)
 import { DamageEvent } from "../../../engine/combat/DamageEvent.js";
 
@@ -33,4 +34,5 @@ const basicShot = {
   },
 };
 
+withDescriptionParts(basicShot, {"en": "A quick shot crosses the battlefield.", "pt": "Um disparo rápido atravessa o campo."}, function(){return {en:`Deals ${this.type==="magical"?"magical":"physical"} damage equal to ${this.bf}% of Attack + ${this.bonusDamage} bonus damage.`,pt:`Causa dano ${this.type==="magical"?"mágico":"físico"} igual a ${this.bf}% do Ataque + ${this.bonusDamage} de dano bônus.`};});
 export default basicShot;

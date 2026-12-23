@@ -1517,3 +1517,12 @@
   min-height: 34px;
   padding: 6px 20px;
 }
+
+/* Technical/full inspection switch. Narrative never obscures rules. */
+.description-flavor { white-space: pre-line; font-style: italic; color: #c9bbc9; margin: 5px 0 9px; line-height: 1.45; }
+.description-flavor[hidden] { display: none !important; }
+.description-mode-toggle { font-size: 10px; letter-spacing: .08em; min-height: 30px; padding: 5px 9px; white-space: nowrap; border-color: #b99b68; }
+.description-mode-toggle[aria-pressed="true"] { color: #f4dfb1; background: #9b784531; }
+.portrait-description-tools { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card-inspect-tools { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.card-inspect-skill p.description-flavor { color: #c9bbc9; margin-bottom: 8px; }

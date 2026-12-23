@@ -91,7 +91,7 @@ const voltexzPassive = {
   },
 };
 
-withDescriptionParts(voltexzPassive, null,
+withDescriptionParts(voltexzPassive, {"en": "Voltexz is not something that carries lightning — she is the lightning, a storm wearing the shape of a goddess.", "pt": "Voltexz não é alguém que carrega o raio — ela é o raio, uma tempestade com forma de deusa."},
   function () { return {
     en: `<b>Enters the field with 1 Energy.</b>\n\nWhenever Voltexz uses one of her three Lightning abilities, she suffers Absolute recoil equal to ${this.recoilPercent}% of its base damage, even if it misses. Direct damage marks the target as a Conductor for ${this.conductorDuration} turns. Her next hit against it deals ${this.conductorBonusPercent}% more damage and consumes the mark.`,
     pt: `<b>Entra em campo com 1 de Energia.</b>\n\nSempre que Voltexz usa uma de suas três habilidades de Relâmpago, sofre Recuo Absoluto igual a ${this.recoilPercent}% do dano-base dela, mesmo se errar. O dano direto marca o alvo como Condutor por ${this.conductorDuration} turnos. O próximo acerto dela contra ele causa ${this.conductorBonusPercent}% mais dano e consome a marca.`

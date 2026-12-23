@@ -1,3 +1,4 @@
+import { withDescriptionParts } from "../../../ui/descriptionText.js";
 // Centralized Total Block (global)
 import { formatChampionName } from "../../../ui/formatters.js";
 
@@ -114,4 +115,5 @@ const totalBlock = {
   },
 };
 
+withDescriptionParts(totalBlock, {"en": "The combatant braces behind an unyielding guard.", "pt": "O combatente se firma atrás de uma guarda inabalável."}, totalBlock.description);
 export default totalBlock;

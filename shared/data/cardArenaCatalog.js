@@ -14,6 +14,15 @@ const cardTactics={
   emblem_fire_lord:{name:"Emblema do Senhor do Fogo",cardType:"tactic",subtype:"emblem",cost:20,domains:["furia"],portrait:"/assets/portraits/tactics/firelord-original.png",unreleased:false,emblemKey:"card_fire_lord",description:"Seus ataques de Fogo causam 20 de dano bônus. Sem requisito de campo.",faceText:"Ataques de Fogo: +20 dano."},
   emblem_rising_inferno:{name:"Emblema do Inferno Ascendente",cardType:"tactic",subtype:"emblem",cost:20,domains:["furia"],portrait:"/assets/portraits/tactics/emblem_rising_inferno.webp",unreleased:false,emblemKey:"card_rising_inferno",description:"Enquanto você controlar 2 ou mais combatentes de Fúria, seus ataques de Fogo contra inimigos Queimando causam dano bônus igual a 15% da Vida máxima do alvo.",faceText:"2 Fúria • Fogo contra Queimando: +15% Vida máxima."},
 };
+const tacticFlavor={
+ conversao_de_reserva:{en:"A resource held in reserve becomes a new spark in an ally.",pt:"Um recurso guardado na reserva se torna uma nova centelha em um aliado."},
+ emblem_fire_lord:{en:"The Fire Lord's seal lends its heat to every flame.",pt:"O selo do Senhor do Fogo empresta seu calor a cada chama."},
+ emblem_rising_inferno:{en:"When fury gathers, a single ember becomes an inferno.",pt:"Quando a fúria se reúne, uma única brasa se torna um inferno."},
+};
+for(const [id,card] of Object.entries(cardTactics)){
+ card.mechanicsDescription=card.description;
+ card.flavorText=tacticFlavor[id];
+}
 export function makeCardArenaCatalog(){
  const cards={};
  for(const key of championKeys){
