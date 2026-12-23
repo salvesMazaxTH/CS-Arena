@@ -130,3 +130,11 @@ eb.playEmblem(1,"emblem_b");assert.equal(eb.momentum[0],20);
 assert.equal(eb.seat(1).activeEmblem,"emblem_b");assert(eb.seat(1).hand.includes("emblem_a"));assert(!eb.seat(1).discard.includes("emblem_a"));
 assert.equal(eb.living(1).length,aliveBefore);assert.equal(eb.view(2).teams[0].activeEmblem,"emblem_b");
 console.log("PASS emblem pays 20, returns previous to hand, occupies no combatant slot and is public");
+
+// Six-card hand: no burning, no fatigue, and normal draws resume once space opens.
+while(fb.seat(1).hand.length<CARD_BATTLE.HAND_CAP)assert(fb.draw(1));
+const fullDeck=[...fb.seat(1).deck],fullHand=[...fb.seat(1).hand];
+assert.equal(fb.view(1).handCap,6);assert.equal(fb.draw(1),null);assert.deepEqual(fb.seat(1).deck,fullDeck);assert.deepEqual(fb.seat(1).hand,fullHand);
+free.nextTurn();assert.deepEqual(fb.seat(1).deck,fullDeck);assert.deepEqual(fb.seat(1).hand,fullHand);assert.equal(fb.checkFatigue(),null);
+fb.summon(1,ids[0]);assert.equal(fb.seat(1).hand.length,5);free.nextTurn();assert.equal(fb.seat(1).hand.length,6);assert.equal(fb.seat(1).hand.at(-1),fullDeck[0]);assert.deepEqual(fb.seat(1).deck,fullDeck.slice(1));
+console.log("PASS six-card hand cap: full draws preserve the top card; next draw resumes after playing.");

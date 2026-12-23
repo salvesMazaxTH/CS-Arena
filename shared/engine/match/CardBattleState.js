@@ -11,6 +11,7 @@ export const CARD_BATTLE = Object.freeze({
   DECK_SIZE: 15,
   MIN_SUPPORT_OR_TACTICS: 5,
   OPENING_HAND: 3,
+  HAND_CAP: 6,
   FIELD_CAP: 4,
   MOMENTUM_CAP: 60,
   ENERGY_COST: 15,
@@ -227,7 +228,8 @@ export class CardBattleState {
   }
   draw(team) {
     const seat=this.seat(team);
-    if (!seat.deck.length) return null; // no overdraw, no damage from a failed draw
+    // A full hand does not consume or reveal the top card. No overdraw penalty.
+    if (seat.hand.length >= CARD_BATTLE.HAND_CAP || !seat.deck.length) return null;
     const key=seat.deck.shift();
     seat.hand.push(key);
     return key;
@@ -427,7 +429,7 @@ export class CardBattleState {
   view(viewerTeam) {
     return {
       turn:this.turn,momentum:this.momentum.map((value,index)=>viewerTeam===index+1&&this.seats[index]?this.availableMomentum(viewerTeam):value),momentumCap:CARD_BATTLE.MOMENTUM_CAP,
-      fieldCap:CARD_BATTLE.FIELD_CAP,
+      fieldCap:CARD_BATTLE.FIELD_CAP,handCap:CARD_BATTLE.HAND_CAP,
       teams:[1,2].map(team=>{
         const s=this.seats[team-1];
         return {team,deckCount:s?.deck.length??0,handCount:s?.hand.length??0,

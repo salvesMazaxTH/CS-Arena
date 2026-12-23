@@ -212,7 +212,7 @@ export function renderCardRail(view,playerTeam,{opening=false,locked=false,summo
    header.innerHTML='<span></span><span class="card-deck-counter" title="Cartas restantes"></span><span class="card-pool" title="Momentum compartilhado"><b></b> <span></span><i></i></span>';
   }
   const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
-  setText(header.firstElementChild,(local?"SUA MÃO":"MÃO ADVERSÁRIA")+" · "+data.handCount);
+  setText(header.firstElementChild,(local?"SUA MÃO":"MÃO ADVERSÁRIA")+" · "+data.handCount+(local&&view.handCap?"/"+view.handCap:""));
   setText(header.querySelector(".card-deck-counter"),"▣ "+data.deckCount);
   setText(header.querySelector(".card-pool b"),String(value));
   setText(header.querySelector(".card-pool span"),"/ "+view.momentumCap);
