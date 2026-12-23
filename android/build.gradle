@@ -18,6 +18,13 @@ buildscript {
 apply from: "variables.gradle"
 
 allprojects {
+    // OneDrive locks generated Gradle directories during incremental builds.
+    // Keep disposable native build outputs outside the synced project tree.
+    def nativeBuildRoot = System.getenv("CSA_ANDROID_BUILD_ROOT")
+    if (nativeBuildRoot) {
+        def moduleDir = project.path == ":" ? "root" : project.path.substring(1).replace(":", "-")
+        layout.buildDirectory.set(new File(nativeBuildRoot, moduleDir))
+    }
     repositories {
         google()
         mavenCentral()

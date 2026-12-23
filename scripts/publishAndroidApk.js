@@ -8,7 +8,7 @@ const gradle=fs.readFileSync(path.join(root,"android/app/build.gradle"),"utf8");
 const version=gradle.match(/\bversionName\s+"([0-9A-Za-z._-]+)"/)?.[1];
 const code=Number(gradle.match(/\bversionCode\s+(\d+)/)?.[1]);
 if(!version||!Number.isSafeInteger(code)||code<1)throw Error("Invalid Android version");
-const src=path.join(root,"android/app/build/outputs/apk/debug/app-debug.apk");
+const src=process.env.CSA_ANDROID_BUILD_ROOT ? path.join(process.env.CSA_ANDROID_BUILD_ROOT,"app/outputs/apk/debug/app-debug.apk") : path.join(root,"android/app/build/outputs/apk/debug/app-debug.apk");
 const dir=path.join(root,"dist"),file="Arcanexo-"+version+".apk",out=path.join(dir,file);
 fs.mkdirSync(dir,{recursive:true});
 execFileSync("python",[path.join(root,"scripts/verifyAndroidApk.py"),src],{stdio:"inherit"});

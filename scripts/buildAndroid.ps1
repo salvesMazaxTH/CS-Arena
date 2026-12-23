@@ -35,8 +35,12 @@ npm run build:client
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 npx cap sync android
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+if(!$env:CSA_ANDROID_BUILD_ROOT){
+    $env:CSA_ANDROID_BUILD_ROOT=Join-Path $env:USERPROFILE 'AppData\Local\ArcanexoAndroidBuild'
+}
+$cache=Join-Path $env:CSA_ANDROID_BUILD_ROOT 'gradle-cache'
 Push-Location android
-try { & .\gradlew.bat --no-daemon assembleDebug; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE} }
+try { & .\gradlew.bat --no-daemon --project-cache-dir $cache assembleDebug; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE} }
 finally { Pop-Location }
 # Validate and publish the signed native APK and an atomic update manifest.
 node scripts/publishAndroidApk.js
