@@ -28,12 +28,13 @@ function kill(target,r,ctx){
 }
 {
  const {match,b,jeff,enemy,r,ctx}=fresh(),s=b.seat(1);
- // A modest separate field-only bonus triggers for either team.
+ // A modest separate persistent bonus triggers for either team.
  const minion=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:2,asEntityType:"minion",spawnProtection:false});
  kill(minion,r,ctx());assert.equal(jeff.Attack,210);assert.equal(jeff.Defense,95);
  const ally=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:1,asEntityType:"minion",spawnProtection:false});
  kill(ally,r,ctx());assert.equal(jeff.Attack,220);assert.equal(jeff.Defense,100);
  assert.equal(jeff.runtime.deathCounter,0);
+ assert.equal(jeff.runtime.otherDeathCounter,2);
  assert.equal(s.cardDeathCounts.has(key),false);
  let unit=jeff;
  for(let i=1;i<=3;i++){
@@ -44,6 +45,7 @@ function kill(target,r,ctx){
   assert.deepEqual([unit.Attack,unit.Defense],beforeOwnDeath,"own death must not add the 5% field bonus");
   assert.equal(s.deck[0],key);assert(!s.hand.includes(key));assert.equal(unit.runtime.cardEnergy,0);
   assert.equal(s.cardDeathCounts.get(key),Math.min(i,2));
+  assert.equal(s.cardOtherDeathCounts.get(key),2);
   assert.equal(match.combat.scheduledEffects.length,0);
   assert.equal(r.processChampionDeaths(ctx()).length,0);
   b.recordDeath(unit);assert.equal(s.deck.filter(k=>k===key).length,1);
@@ -54,9 +56,13 @@ function kill(target,r,ctx){
   b.changeMomentum(1,60);unit=b.summon(1,key);
   assert.notEqual(unit.id,id);assert.equal(unit.HP,350);assert.equal(unit.runtime.cardEnergy,0);
   assert(SpawnProtection.isActive(unit));
-  assert.equal(unit.Attack,i===1?230:260);
-  assert.equal(unit.Defense,i===1?105:115); // engine rounds modifiers to multiples of 5
+  assert.equal(unit.Attack,i===1?250:280);
+  assert.equal(unit.Defense,i===1?115:125); // engine rounds modifiers to multiples of 5
   assert.equal(unit.runtime.deathCounter,Math.min(i,2));
+  assert.equal(unit.runtime.otherDeathCounter,2);
+  const restored=[unit.Attack,unit.Defense];
+  emitCombatEvent("onChampionAdded",{champion:unit,context:ctx()},[unit]);
+  assert.deepEqual([unit.Attack,unit.Defense],restored,"entry growth must not apply twice");
   assert(unit.serialize().passive.description.pt.includes(Math.min(i,2)+"/2"));
   SpawnProtection.clear(unit);
  }
@@ -68,7 +74,12 @@ function kill(target,r,ctx){
 }
 {
  const {match,b,jeff,r,ctx}=fresh(),s=b.seat(1);
- kill(jeff,r,ctx());match.nextTurn();b.changeMomentum(1,60);
+ const victim=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:2,asEntityType:"minion",spawnProtection:false});
+ kill(victim,r,ctx());
+ kill(jeff,r,ctx());
+ const absentVictim=match.combat.spawnChampion({championKey:"guerreiro_igneo",team:2,asEntityType:"minion",spawnProtection:false});
+ kill(absentVictim,r,ctx());
+ match.nextTurn();b.changeMomentum(1,60);
  const revived=b.summon(1,key),bring=id=>{
   if(!s.hand.includes(id)){s.deck.splice(s.deck.indexOf(id),1);s.hand.push(id);}
  };
@@ -80,12 +91,14 @@ function kill(target,r,ctx){
  assert(b.resolveRotation(1,revived.id));
  assert.equal(s.deck.at(-1),key);assert.equal(s.cardDeathCounts.get(key),1);
  assert.equal(match.combat.playerScores[1],4);
+ assert.equal(s.cardOtherDeathCounts.get(key),1);
  assert(!b.seat(2).cardDeathCounts.has(key));
  s.deck.splice(s.deck.indexOf(key),1);s.hand.push(key);
  const returned=b.summon(1,key);assert.equal(returned.runtime.deathCounter,1);
- assert.equal(returned.Attack,230);assert.equal(returned.runtime.cardEnergy,0);
+ assert.equal(returned.runtime.otherDeathCounter,1);
+ assert.equal(returned.Attack,240);assert.equal(returned.Defense,110);assert.equal(returned.runtime.cardEnergy,0);
 }
-console.log("PASS separate other-death buff (both teams), own-death cap, fixed kill points, top deck, capped growth, no scheduled revival, fresh Energy/HP and full-hand safety");
+console.log("PASS persistent other-death buff (both teams, no gain while absent, no duplicate entry), own-death cap, fixed kill points, top deck, capped growth, no scheduled revival, fresh Energy/HP and full-hand safety");
 
 {
  const {match,b,jeff,enemy,r,ctx}=fresh();
