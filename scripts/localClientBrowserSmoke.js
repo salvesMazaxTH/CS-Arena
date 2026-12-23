@@ -106,6 +106,27 @@ try {
    return {frame:getComputedStyle(el.parentElement).borderTopWidth,angles:cards.map(c=>getComputedStyle(c).transform),overlap:cards.slice(1).map(c=>getComputedStyle(c).marginInlineStart)};
  });
  assert.equal(styling.frame,"0px");assert(styling.overlap.every(x=>Number.parseFloat(x)<0));
+ // Run the actual contact prelude against real field portraits. The moving
+ // copy must not render oversized status indicators; the original survives.
+ const lunge=await page.evaluate(async()=>{
+   const [user,target]=[".arena .team-1 .champion",".arena .team-2 .champion"].map(sel=>document.querySelector(sel));
+   if(!user||!target)return {missing:true};
+   const wrapper=user.querySelector(".portrait-wrapper"),badge=document.createElement("span");
+   badge.className="status-indicator status-indicator-buff";badge.textContent="↑";
+   wrapper.querySelector(".portrait").append(badge);
+   try{
+     const {playContactLungePrelude}=await import("/js/animation/effects/contactLungeAnimation.js");
+     const promise=playContactLungePrelude({userEl:user,targetEl:target});
+     const clone=[...document.body.children].find(x=>x.classList.contains("champion")&&x.style.zIndex==="998");
+     const during={clone:!!clone,badges:clone?.querySelectorAll(".status-indicator").length,opacity:wrapper.style.opacity};
+     await promise;
+     if(clone)await Promise.allSettled(clone.getAnimations().map(a=>a.finished));
+     await new Promise(requestAnimationFrame);
+     return {during,restored:wrapper.style.opacity===""&&badge.isConnected&&!clone?.isConnected};
+   }finally{badge.remove();}
+ });
+ assert.deepEqual(lunge,{during:{clone:true,badges:0,opacity:"0"},restored:true});
+ console.log("PASS lunge hides status indicators on moving copy and restores original.");
  // Save enough team Momentum for a paid summon and an Energy attachment.
  await page.locator("#skip-slot-btn").click();
  await page.waitForFunction(()=>Number(document.querySelector("#playerLineupBanner .card-pool b")?.textContent)>=35,{},{timeout:55000});

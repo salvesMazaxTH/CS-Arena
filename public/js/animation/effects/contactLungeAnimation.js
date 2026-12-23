@@ -228,7 +228,12 @@ async function playLunge(
     stage.dataset.entityType = userEl.dataset.entityType;
   }
   stage.style.cssText = `position:fixed;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;margin:0;padding:0;pointer-events:none;transition:none;z-index:998;will-change:transform`;
-  stage.appendChild(userWrapper.cloneNode(true));
+  // The moving copy is detached from the stage's scale and cannot safely reuse
+  // the portrait's status badges. Hide them for the entire lunge.
+  const movingPortrait = userWrapper.cloneNode(true);
+  movingPortrait.querySelectorAll(".status-indicator").forEach(node => node.remove());
+  stage.appendChild(movingPortrait);
+  const previousOpacity = userWrapper.style.opacity;
   document.body.appendChild(stage);
   userWrapper.style.opacity = "0";
 
@@ -263,11 +268,12 @@ async function playLunge(
     { duration: TOTAL_MS },
   );
 
-  animation.finished.then(() => {
+  const restorePortrait = () => {
     stage.remove();
-    userWrapper.style.opacity = "";
+    userWrapper.style.opacity = previousOpacity;
     lunging.delete(userEl);
-  });
+  };
+  animation.finished.then(restorePortrait, restorePortrait);
 
   await new Promise((resolve) =>
     setTimeout(resolve, WINDUP_MS + STRIKE_MS),
