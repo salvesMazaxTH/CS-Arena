@@ -127,6 +127,6 @@ for(const id of ["emblem_a","emblem_b"]){
 const aliveBefore=eb.living(1).length;
 eb.playEmblem(1,"emblem_a");assert.equal(eb.momentum[0],40);
 eb.playEmblem(1,"emblem_b");assert.equal(eb.momentum[0],20);
-assert.equal(eb.seat(1).activeEmblem,"emblem_b");assert(eb.seat(1).discard.includes("emblem_a"));
+assert.equal(eb.seat(1).activeEmblem,"emblem_b");assert(eb.seat(1).hand.includes("emblem_a"));assert(!eb.seat(1).discard.includes("emblem_a"));
 assert.equal(eb.living(1).length,aliveBefore);assert.equal(eb.view(2).teams[0].activeEmblem,"emblem_b");
-console.log("PASS emblem pays 20, replaces previous, occupies no combatant slot and is public");
+console.log("PASS emblem pays 20, returns previous to hand, occupies no combatant slot and is public");

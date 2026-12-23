@@ -41,6 +41,17 @@ export function cardPlayCost(card,{opening=false,discountAvailable=false}={}) {
   }
   return card?.subtype==="emblem"?CARD_BATTLE.EMBLEM_COST:Number(card?.cost??0);
 }
+/** Combatants stay singleton; Tactics (including their Emblem subtype) allow two copies. */
+export function cardCopyLimit(card) {
+  return cardKind(card)==="tactic"?2:1;
+}
+export function cardCopyCount(ids,id) {
+  return (ids??[]).reduce((count,key)=>count+(key===id?1:0),0);
+}
+/** Discard must be a physically separate card, not necessarily a different ID. */
+export function canDiscardCardForTactic(hand, playedId, discardId) {
+  return Boolean(cardCopyCount(hand,playedId) && cardCopyCount(hand,discardId) >= (playedId===discardId?2:1));
+}
 export function cardAvailable(card) {
   return TYPES.has(cardKind(card)) && card?.selectable !== false &&
     card?.unreleased !== true && card?.disabled !== true && card?.token !== true;
@@ -62,9 +73,9 @@ export function canPlayCardFromView(view, team, id, catalog, {opening=false}={})
   const price=cardPlayCost(card,{discountAvailable:own.summonDiscountAvailable});
   if ((view.momentum?.[team-1]??-1)<price) return false;
   if(kind==="champion"||kind==="supporter") return own.field.length<(view.fieldCap??CARD_BATTLE.FIELD_CAP);
-  if(card.subtype==="emblem") return true;
+  if(card.subtype==="emblem") return own.activeEmblem!==id;
   // The conversion handler requires one OTHER card and any living ally.
-  return id==="conversao_de_reserva" && own.hand.some(other=>other!==id) && own.field.length>0;
+  return id==="conversao_de_reserva" && own.hand.some(other=>canDiscardCardForTactic(own.hand,id,other)) && own.field.length>0;
 }
 export function hasLegalCardPlanningOption(view, team, catalog) {
   const own=view?.teams?.find(t=>t.team===team);
@@ -115,7 +126,11 @@ export function checkCardDomains(ids,catalog,leaderId,selection=null,{allowParti
 export function validateCardDeck(ids, catalog, leaderId, domains=null) {
   const errors = [];
   if (!Array.isArray(ids) || ids.length !== CARD_BATTLE.DECK_SIZE) return {ok:false,errors:["O deck precisa ter exatamente 15 cartas."]};
-  if (new Set(ids).size !== ids.length) errors.push("Cada carta deve ser única.");
+  for(const id of new Set(ids)){
+    const card=catalog[id];
+    if(cardAvailable(card)&&cardCopyCount(ids,id)>cardCopyLimit(card))
+      errors.push((card.name??id)+": máximo de "+cardCopyLimit(card)+(cardCopyLimit(card)===1?" cópia.":" cópias."));
+  }
   let champions = 0, other = 0;
   for (const id of ids) {
     if (typeof id !== "string" || !cardAvailable(catalog[id])) {
@@ -143,7 +158,8 @@ function shuffle(ids, rng) {
  * Shuffle the initial hand so the Leader does not occupy a fixed slot. */
 export function openingDeck(ids, catalog, leaderId, rng = Math.random, domains=null) {
   if (!validateCardDeck(ids,catalog,leaderId,domains).ok) throw new Error("Deck ou Líder inválido.");
-  const deck=shuffle(ids.filter(id=>id!==leaderId),rng);
+  const rest=[...ids];rest.splice(rest.indexOf(leaderId),1);
+  const deck=shuffle(rest,rng);
   const hand=shuffle([leaderId,...deck.splice(0,CARD_BATTLE.OPENING_HAND-1)],rng);
   return {hand,deck};
 }
@@ -311,10 +327,13 @@ export class CardBattleState {
     if(!this.turn)throw new Error("Aguarde o primeiro turno.");
     const seat=this.seat(team),card=this.catalog[id],unit=this.combat.activeChampions.get(targetId);
     if(id!=="conversao_de_reserva"||!seat.hand.includes(id)||cardKind(card)!=="tactic")throw new Error("Tática inválida.");
-    if(discardId===id||!seat.hand.includes(discardId))throw new Error("Escolha outra carta da mão para descartar.");
+    if(!canDiscardCardForTactic(seat.hand,id,discardId))throw new Error("Escolha outra carta da mão para descartar.");
     if(!unit?.alive||unit.team!==team)throw new Error("Escolha um combatente aliado em campo.");
     if(!this.spendMomentum(team,card.cost))throw new Error("Momentum insuficiente.");
-    seat.hand=seat.hand.filter(k=>k!==id&&k!==discardId);
+    // Remove one played copy, then one discarded copy; equal IDs are valid
+    // only when two copies were actually present before the transaction.
+    seat.hand.splice(seat.hand.indexOf(id),1);
+    seat.hand.splice(seat.hand.indexOf(discardId),1);
     seat.discard.push(id,discardId);
     unit.runtime.cardEnergy=currentEnergy(unit)+1;
     return currentEnergy(unit);
@@ -324,9 +343,10 @@ export class CardBattleState {
     if(this.turn===0)throw new Error("Aguarde o primeiro turno.");
     const s=this.seat(team),index=s.hand.indexOf(id),card=this.catalog[id];
     if(index<0||!cardAvailable(card)||cardKind(card)!=="tactic"||card.subtype!=="emblem")throw new Error("Emblema inválido.");
+    if(s.activeEmblem===id)throw new Error("Este Emblema já está ativo.");
     if(!this.spendMomentum(team,CARD_BATTLE.EMBLEM_COST))throw new Error("Momentum insuficiente para ativar o Emblema.");
     s.hand.splice(index,1);
-    if(s.activeEmblem)s.discard.push(s.activeEmblem);
+    if(s.activeEmblem)s.hand.push(s.activeEmblem);
     s.activeEmblem=id;
     return card;
   }

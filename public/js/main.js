@@ -25,7 +25,7 @@ function hideOverlay(el) {
 
 import { championDB } from "/shared/data/championDB.js";
 import { makeCardArenaCatalog } from "/shared/data/cardArenaCatalog.js";
-import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics, CARD_BATTLE, canPrepareCardEnergyFromView, hasLegalCardPlanningOption } from "/shared/engine/match/CardBattleState.js";
+import { validateCardDeck, currentEnergy, energyCost, ensureCombatantBasics, CARD_BATTLE, cardCopyCount, canPrepareCardEnergyFromView, hasLegalCardPlanningOption } from "/shared/engine/match/CardBattleState.js";
 import { CardArenaStore, deckSummary, openCardDeckEditor, renderCardRail, cardMarkup, openCardInspection } from "./ui/cardArenaUI.js";
 import {cardArena,localSolo,dedicatedOnline,onlineEndpoint,guestSession,saveGuestSession,goToMatchMode,takeOnlineReadyFlag} from "./local/runtimeMode.js";
 import {createLocalMatchTransport} from "./local/localMatchTransport.js";
@@ -779,7 +779,7 @@ function renderHub() {
       `;
 
   hubTeamGrid.innerHTML =
-    renderSection(cardArena?"Deck inicial":"Prebuilt",cardArena?"15 cartas únicas com Líder.":"Starter line-ups from the base game.",teamStore.getPrebuilt()) +
+    renderSection(cardArena?"Deck inicial":"Prebuilt",cardArena?"15 cartas com Líder. Até 2 cópias de cada Tática.":"Starter line-ups from the base game.",teamStore.getPrebuilt()) +
     renderSection(cardArena?"Meus decks":"My teams",cardArena?"Salvos neste dispositivo.":"Saved to your account.",teamStore.getCustom());
 
   updateHubActionState();
@@ -1159,6 +1159,7 @@ let lastLineupsByTeam = {};
 // Eligibility (slot free, once per turn) is server-authoritative; this only
 // tracks a request in flight so we don't double-submit while awaiting a reply.
 let pendingSummonChampionKey = null;
+let pendingSummonHandCount = 0;
 
 const lineupBanner =
   document.getElementById("playerLineupBanner") ||
@@ -1309,6 +1310,7 @@ function emitLineupSummon(championKey) {
   if (!championKey || pendingSummonChampionKey) return false;
 
   pendingSummonChampionKey = championKey;
+  if(cardArena)pendingSummonHandCount=cardCopyCount(cardState?.teams?.find(t=>t.team===playerTeam)?.hand,championKey);
   socket.emit("summonFromLineup", { championKey });
   return true;
 }
@@ -1891,7 +1893,9 @@ socket.on("gameStateUpdate", (gameState) => {
   if(cardArena&&gameState.cardBattle){
     cardState=gameState.cardBattle;
     const own=cardState.teams.find(t=>t.team===playerTeam);
-    if(pendingSummonChampionKey&&own&&!own.hand.includes(pendingSummonChampionKey))pendingSummonChampionKey=null;
+    if(pendingSummonChampionKey&&own&&cardCopyCount(own.hand,pendingSummonChampionKey)<pendingSummonHandCount){
+      pendingSummonChampionKey=null;pendingSummonHandCount=0;
+    }
     paintCardRail();
   }
   const serverEmblems = gameState?.playerEmblems?.[playerTeam] ?? [];

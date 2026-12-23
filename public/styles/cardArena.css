@@ -206,3 +206,10 @@
   .card-arena-mode .action-bar-skill-btn.action-energy { flex-basis:99px; }
   .card-arena-mode .action-bar-skill-btn.action-ult { flex-basis:126px; }
 }
+
+/* Tactic cards show explicit per-copy controls without shrinking their art. */
+.card-editor-copy-tile{display:flex;min-width:0;flex-direction:column;align-self:start;gap:3px}
+.card-editor-copy-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:3px;min-width:0;color:#ecd6a5}
+.card-editor-copy-controls button{display:grid;place-items:center;padding:0;min-height:28px;border:1px solid #89754d;border-radius:5px;background:#25232b;color:#f0d8a7;font-size:17px;font-weight:700;line-height:1;cursor:pointer}
+.card-editor-copy-controls button:disabled{opacity:.33;cursor:default}
+.card-editor-copy-count{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
