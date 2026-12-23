@@ -6,7 +6,7 @@ export default {
 
 
   name: "Vael",
-  portrait: "/assets/portraits/vael.webp",
+  portrait: "/assets/portraits/vael_ucla1.webp",
   HP: 305,
   Attack: 330,
   Defense: 55,
