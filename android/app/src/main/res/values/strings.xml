@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CSA RPG com Cartas</string>
+    <string name="title_activity_main">CSA RPG com Cartas</string>
+    <string name="package_name">com.csa.rpg.cartas</string>
+    <string name="custom_url_scheme">com.csa.rpg.cartas</string>
+</resources>

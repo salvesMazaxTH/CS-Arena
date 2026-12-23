@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {prepareClientVendor} from "./prepareClientVendor.js";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const outputName=process.env.CSA_CLIENT_OUTPUT||"client";
-if(!["client","desktop-live-client"].includes(outputName))throw Error("Invalid client output");
+if(!["client","desktop-live-client","android-client"].includes(outputName))throw Error("Invalid client output");
 export const clientBuildDir=path.join(root,"dist",outputName);
 
 async function list(dir){
@@ -42,9 +42,9 @@ export async function buildCardClient(){
  // The packaged client never needs the Express /config.js endpoint, nor any
  // key/token. A remote multiplayer endpoint will be configured in Stage 3.
  const onlineServerUrl=process.env.CSA_ONLINE_SERVER_URL||"";
- if(onlineServerUrl){const url=new URL(onlineServerUrl);if(!["http:","https:"].includes(url.protocol)||url.pathname!=="/"||url.search||url.hash||url.username||url.password)throw Error("Use uma origem HTTP(S) válida para CSA_ONLINE_SERVER_URL");}
+ if(onlineServerUrl){const url=new URL(onlineServerUrl);if(!["http:","https:"].includes(url.protocol)||url.pathname!=="/"||url.search||url.hash||url.username||url.password)throw Error("Use uma origem HTTP(S) vÃ¡lida para CSA_ONLINE_SERVER_URL");}
  const supabaseUrl=process.env.CSA_PUBLIC_SUPABASE_URL||"",supabaseAnonKey=process.env.CSA_PUBLIC_SUPABASE_ANON_KEY||"";
- const config={cardArena:true,localPlay:!supabaseUrl||!supabaseAnonKey,standalone:true,onlineServerUrl,onlineServerPort:onlineServerUrl?null:3521,supabaseUrl,supabaseAnonKey};
+ const config={cardArena:true,localPlay:!supabaseUrl||!supabaseAnonKey,standalone:true,onlineServerUrl,onlineServerPort:onlineServerUrl||outputName==="android-client"?null:3521,supabaseUrl,supabaseAnonKey};
  await fs.writeFile(path.join(clientBuildDir,"config.js"),"window.CSA_CONFIG=Object.freeze("+JSON.stringify(config)+");\n","utf8");
  const files=(await list(clientBuildDir)).sort();
  const entries=[];

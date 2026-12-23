@@ -5,6 +5,8 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
     "@fontsource-variable/montserrat": "5.3.1",
     "@fontsource/chakra-petch": "5.3.1",
     "@supabase/supabase-js": "^2.116.0",
@@ -39,9 +41,12 @@
     "match-server": "node src/onlineServer.js",
     "test:online-match": "node scripts/onlineMatchSmoke.js",
     "match-server:lan": "node scripts/startOnlineLan.js",
-    "test:online-client": "node scripts/onlineClientBrowserSmoke.js"
+    "test:online-client": "node scripts/onlineClientBrowserSmoke.js",
+    "build:android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/buildAndroid.ps1",
+    "serve:android": "node scripts/serveAndroidApk.js"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.2",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "livereload": "^0.10.3",

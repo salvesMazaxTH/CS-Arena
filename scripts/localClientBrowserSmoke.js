@@ -1,15 +1,26 @@
 
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
+import express from "express";
+import path from "node:path";
+import fs from "node:fs";
 import {createCardClientServer} from "./startCardClient.js";
 import {buildCardClient} from "./buildCardClient.js";
-await buildCardClient();
-const server=createCardClientServer().listen(0,"127.0.0.1");
+const androidAssets=process.env.CSA_TEST_ANDROID_ASSETS==="1";
+let app;
+if(androidAssets){
+ const dir=path.resolve("android/app/src/main/assets/public");
+ assert(fs.existsSync(path.join(dir,"client-manifest.json")),"Execute cap sync android primeiro");
+ app=express().use(express.static(dir,{index:"index.html"}));
+}else{
+ await buildCardClient();app=createCardClientServer();
+}
+const server=app.listen(0,"127.0.0.1");
 await new Promise(resolve=>server.once("listening",resolve));
 const url="http://127.0.0.1:"+server.address().port+"/";
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try {
- const page=await browser.newPage({viewport:{width:970,height:450}});
+ const page=await browser.newPage({viewport:{width:970,height:450},...(androidAssets?{isMobile:true,hasTouch:true}: {})});
  const forbidden=[],errors=[],workers=[],failedAssets=[];
  page.on("request",req=>{if(req.url().includes("/socket.io/"))forbidden.push(req.url());});
  page.on("response",res=>{if(res.status()>=400&&!res.url().endsWith("/favicon.ico"))failedAssets.push(res.status()+" "+res.url());});

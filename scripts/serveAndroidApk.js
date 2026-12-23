@@ -1,0 +1,15 @@
+import express from "express";
+import path from "node:path";
+import fs from "node:fs";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../",import.meta.url));
+const name="CSA-RPG-com-Cartas-0.1.0.apk";
+const apk=path.join(root,"dist",name);
+if(!fs.existsSync(apk))throw Error("Execute npm run build:android primeiro.");
+const lan=address=>/^(::1$|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(String(address??"").replace(/^::ffff:/,""));
+const app=express();
+app.use((req,res,next)=>lan(req.socket.remoteAddress)?next():res.sendStatus(403));
+app.get("/",(_req,res)=>res.redirect("/"+name));
+app.get("/"+name,(_req,res)=>res.type("application/vnd.android.package-archive").download(apk,name));
+const port=Number(process.env.PORT)||8072;
+app.listen(port,"0.0.0.0",()=>console.log("APK CSA disponível na rede local: porta "+port));
