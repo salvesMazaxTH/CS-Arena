@@ -37,9 +37,20 @@ try {
  a.command("prepareCardEnergy",{userId:own.id});assert.equal(battle.momentum[0],0);
  a.command("requestSkillUse",{userId:own.id,skillKey:"quick_hook"});assert.equal(a.event("skillApproved").skillKey,"quick_hook");
  a.command("useSkill",{userId:own.id,skillKey:"quick_hook",targetIds:{enemy:opp.id}});
+ // Protected arrivals cannot queue any actions, including CLAIM.
+ const arriving=match.combat.spawnChampion({championKey:"formiga_orbital",team:1,asEntityType:"minion",spawnProtection:true});
+ assert(arriving.runtime.takingTheField);
+ const approvedBefore=a.count("skillApproved");
+ a.command("requestSkillUse",{userId:arriving.id,skillKey:"basic_strike"});
+ a.command("requestSkillUse",{userId:arriving.id,skillKey:"claim"});
+ a.command("useSkill",{userId:arriving.id,skillKey:"basic_strike",targetIds:{enemy:opp.id}});
+ assert.equal(a.count("skillApproved"),approvedBefore);
+ assert(!match.combat.pendingActions.some(action=>action.userId===arriving.id));
  a.command("endTurn");
  await waitFor(()=>a.count("combatPhaseComplete")>=1,"local combat");
  assert(a.count("combatAction")>=1);
+ assert(!a.events.filter(e=>e.event==="combatAction").some(e=>/still taking the field|ainda est. entrando em campo/i.test(JSON.stringify(e))));
+ console.log("PASS protected arrival cannot queue; no spurious combat dialogue.");
  a.command("combatAnimationsFinished");
  await waitFor(()=>battle.turn===2,"second turn");
  assert(battle.momentum[0]>=20);

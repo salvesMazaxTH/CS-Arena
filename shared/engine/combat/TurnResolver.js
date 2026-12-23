@@ -330,6 +330,8 @@ export class TurnResolver {
     // 2. validate action (hooks)
     const denial = this.canExecuteAction(user, action, context);
     if (denial?.denied) {
+      // Stale / forged actions for arrivals do not represent a real attempted hit.
+      if (denial.reason === "takingTheField") return { executed: false, reason: "denied", denial, user, action };
       context.registerDialog({
         message: denial.message || {
           en: `${formatChampionName(user)} cannot act.`,

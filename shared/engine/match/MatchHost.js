@@ -520,6 +520,14 @@ function validateActionIntent(user, skill, reply) {
     return false;
   }
 
+  // A protected arrival cannot plan an action. Reject only to the requesting
+  // player instead of letting a doomed action create a public resolution dialog.
+  const arrivalDenial = SpawnProtection.actionDenial(user);
+  if (arrivalDenial) {
+    reply.emit("skillDenied", arrivalDenial.message);
+    return false;
+  }
+
   const hardCCDenial = getHardCCActionDenial(user);
   if (hardCCDenial) {
     reply.emit("skillDenied", hardCCDenial.message);
@@ -1608,7 +1616,9 @@ function runBotTurn(session) {
     if(candidates.length&&b.living(team).length<3)summonForSlot(session.slot,candidates[0],botReply);
     for(const unit of b.living(team)){
       if(currentEnergy(unit)<3&&b.momentum[team-1]>=15){try{b.attachEnergy(team,unit.id);}catch{}}
-      const enemy=b.living(team===1?2:1).find(c=>!concealedSummonIds.has(c.id));
+      // Energy can be attached to a protected arrival, but it cannot act yet.
+      if(SpawnProtection.isActive(unit))continue;
+      const enemy=b.living(team===1?2:1).find(c=>!concealedSummonIds.has(c.id)&&!SpawnProtection.isActive(c));
       const skill=unit.skills.find(s=>["basic_strike","basic_shot"].includes(s.key));
       if(enemy&&skill&&!unit.hasActedThisTurn)enqueuePlayerAction(session.slot,{userId:unit.id,skillKey:skill.key,targetIds:{enemy:enemy.id}},botReply);
       else if(currentEnergy(unit)>0)enqueuePlayerAction(session.slot,{userId:unit.id,skillKey:"claim",targetIds:{}},botReply);
