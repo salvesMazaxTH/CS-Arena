@@ -106,6 +106,20 @@ try {
    return {frame:getComputedStyle(el.parentElement).borderTopWidth,angles:cards.map(c=>getComputedStyle(c).transform),overlap:cards.slice(1).map(c=>getComputedStyle(c).marginInlineStart)};
  });
  assert.equal(styling.frame,"0px");assert(styling.overlap.every(x=>Number.parseFloat(x)<0));
+ // Only playable cards receive UCLA's exact green; no continuous animation.
+ const glow=await hand.evaluate(el=>{
+   const card=el.querySelector(".arena-cardface");const prior=card.dataset.playable;
+   try{
+     card.dataset.playable="true";
+     const active=getComputedStyle(card).boxShadow;
+     card.dataset.playable="false";
+     const inactive=getComputedStyle(card).boxShadow;
+     return {active,inactive};
+   } finally {card.dataset.playable=prior;}
+ });
+ assert.match(glow.active,/77, 255, 136/);
+ assert.doesNotMatch(glow.inactive,/77, 255, 136/);
+ console.log("PASS playable hand card uses UCLA green glow only when available.");
  // Run the actual contact prelude against real field portraits. The moving
  // copy must not render oversized status indicators; the original survives.
  const lunge=await page.evaluate(async()=>{
