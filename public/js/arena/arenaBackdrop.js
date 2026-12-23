@@ -28,6 +28,47 @@ const VERTEX_SHADER = `
 // No precision line: ShaderMaterial prepends highp when the GPU supports it.
 // mediump is fp16 on phones, and the time-driven hash below overflows it
 // within two minutes (NaN renders black).
+const HASH_SHADER = `
+  // Cell ids grow with time; wrapping them keeps p * 456.21 small enough
+  // for fract() to stay accurate. The wrap is a period, so it is seamless.
+  float hash(vec2 p) {
+    p = mod(p, 289.0);
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+`;
+// Fog is periodic in 289 lattice cells. The 290th row/column duplicate the
+// first so bilinear interpolation wraps. RG encode values into 16 bits:
+// decoding commutes with interpolation. Same hash, same four octaves.
+const HASH_LUT_SIZE = 290;
+function bakeHashLattice(renderer, camera, geometry, target) {
+  const scene = new THREE.Scene();
+  const material = new THREE.ShaderMaterial({
+    vertexShader: VERTEX_SHADER,
+    fragmentShader: `
+      ${HASH_SHADER}
+      void main() {
+        float n = hash(floor(gl_FragCoord.xy));
+        float hi = floor(n * 255.0);
+        float lo = fract(n * 255.0);
+        gl_FragColor = vec4(hi / 255.0, lo, 0.0, 1.0);
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+  });
+  scene.add(new THREE.Mesh(geometry, material));
+  const previous = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+  } finally {
+    renderer.setRenderTarget(previous);
+    material.dispose();
+  }
+}
 const FRAGMENT_SHADER = `
   varying vec2 vUv;
 
@@ -54,20 +95,19 @@ const FRAGMENT_SHADER = `
   uniform float uEmberDensity;
   uniform float uEmberRise;
   uniform float uVignette;
+  uniform sampler2D uHashLattice;
+  uniform bool uUseHashLattice;
 
-  // Cell ids grow with time; wrapping them keeps p * 456.21 small enough
-  // for fract() to stay accurate. The wrap is a period, so it is seamless.
-  float hash(vec2 p) {
-    p = mod(p, 289.0);
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-
+  ${HASH_SHADER}
   float noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
+    if (uUseHashLattice) {
+      vec2 cell = mod(i, 289.0);
+      vec2 encoded = texture2D(uHashLattice, (cell + f + 0.5) / 290.0).rg;
+      return encoded.r + encoded.g / 255.0;
+    }
     return mix(
       mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
       mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
@@ -212,6 +252,8 @@ export function createArenaBackdrop(container) {
       uEmberDensity: { value: 0 },
       uEmberRise: { value: 0 },
       uVignette: { value: 0 },
+      uHashLattice: { value: null },
+      uUseHashLattice: { value: false },
     };
     const material = new THREE.ShaderMaterial({
       uniforms,
@@ -224,11 +266,28 @@ export function createArenaBackdrop(container) {
     scene.add(new THREE.Mesh(geometry, material));
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio));
+    const hashLattice = new THREE.WebGLRenderTarget(HASH_LUT_SIZE, HASH_LUT_SIZE, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+    function refreshHashLattice() {
+      try {
+        bakeHashLattice(renderer, camera, geometry, hashLattice);
+        uniforms.uHashLattice.value = hashLattice.texture;
+        uniforms.uUseHashLattice.value = true;
+      } catch {
+        uniforms.uUseHashLattice.value = false;
+        uniforms.uHashLattice.value = null;
+      }
+    }
+    refreshHashLattice();
     const canvas = renderer.domElement;
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
     container.appendChild(canvas);
 
-    state = { renderer, scene, camera, uniforms, material, geometry, canvas, raf: 0, last: 0, clock: 0, lastDraw: 0, lost: false };
+    state = { renderer, scene, camera, uniforms, material, geometry, hashLattice, canvas, raf: 0, last: 0, clock: 0, lastDraw: 0, lost: false };
     state.onResize = () => resize();
     window.addEventListener("resize", state.onResize);
     // Phones evict WebGL contexts when several are alive (glStage, bloom, death
@@ -236,14 +295,17 @@ export function createArenaBackdrop(container) {
     state.onContextLost = (event) => {
       event.preventDefault(); // lets the browser hand the context back later
       state.lost = true;
+      canvas.style.display = "none";
       container.classList.remove("arena-backdrop--live");
       if (state.raf) cancelAnimationFrame(state.raf);
       state.raf = 0;
     };
     state.onContextRestored = () => {
       state.lost = false;
+      refreshHashLattice();
       if (!liveWanted) return;
       container.classList.add("arena-backdrop--live");
+      canvas.style.display = "";
       resume();
     };
     canvas.addEventListener("webglcontextlost", state.onContextLost);
@@ -258,7 +320,10 @@ export function createArenaBackdrop(container) {
     const w = Math.max(2, Math.round(window.innerWidth * scale));
     const h = Math.max(2, Math.round(window.innerHeight * scale));
     // false: keep the CSS size (100%) and only change the drawing buffer.
-    state.renderer.setSize(w, h, false);
+    const ratio = state.renderer.getPixelRatio();
+    if (state.canvas.width !== Math.floor(w * ratio) || state.canvas.height !== Math.floor(h * ratio)) {
+      state.renderer.setSize(w, h, false);
+    }
     state.uniforms.uAspect.value.set(window.innerWidth / window.innerHeight, 1);
   }
 
@@ -306,7 +371,7 @@ export function createArenaBackdrop(container) {
   }
 
   function loopWanted() {
-    return !document.hidden && !state?.lost;
+    return liveWanted && !document.hidden && !state?.lost;
   }
 
   function resume() {
@@ -333,7 +398,10 @@ export function createArenaBackdrop(container) {
       sceneDef = pickArenaScene(seed);
       applyScene(sceneDef);
       liveWanted = true;
-      if (!s.lost) container.classList.add("arena-backdrop--live");
+      if (!s.lost) {
+        container.classList.add("arena-backdrop--live");
+        s.canvas.style.display = "";
+      }
       resize();
       document.removeEventListener("visibilitychange", onVisibility);
       document.addEventListener("visibilitychange", onVisibility);
@@ -349,6 +417,7 @@ export function createArenaBackdrop(container) {
       if (!state) return;
       if (state.raf) cancelAnimationFrame(state.raf);
       state.raf = 0;
+      state.canvas.style.display = "none";
     },
 
     /** Brief scenery reaction. `side` is -1 (top row) .. +1 (bottom row). */
@@ -370,6 +439,7 @@ export function createArenaBackdrop(container) {
       window.removeEventListener("resize", state.onResize);
       state.canvas.removeEventListener("webglcontextlost", state.onContextLost);
       state.canvas.removeEventListener("webglcontextrestored", state.onContextRestored);
+      state.hashLattice.dispose();
       state.geometry.dispose();
       state.material.dispose();
       state.renderer.dispose();

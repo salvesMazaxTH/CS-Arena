@@ -66,6 +66,7 @@ function buildChampionHTML(champion, { editMode } = {}) {
         data-id="${champion.id}"
         src="${champion.portrait}"
       >
+      <span class="portrait-sweep-ring" aria-hidden="true"></span>
     </div>
 
   </div>
@@ -186,7 +187,7 @@ export function updateChampionUI(champion, context) {
   // PORTRAIT
   // ============ =============
   const portrait = champion.el.querySelector(".portrait img");
-  if (portrait) {
+  if (portrait && portrait.getAttribute("src") !== champion.portrait) {
     portrait.src = champion.portrait;
   }
 
@@ -213,13 +214,14 @@ export function updateChampionUI(champion, context) {
     Array.isArray(shields) && shields.length > 0,
   );
 
-  HpDiv.innerHTML =
-    `${Math.floor(currentHP)}/${Math.floor(maxHP)}` +
-    formatShieldBadge(shields);
+  const hpMarkup =
+    `${Math.floor(currentHP)}/${Math.floor(maxHP)}` + formatShieldBadge(shields);
+  if (HpDiv.innerHTML !== hpMarkup) HpDiv.innerHTML = hpMarkup;
 
   // Barra de HP
   const percent = (champion.HP / champion.maxHP) * 100;
-  fill.style.width = `${percent}%`;
+  const hpWidth = `${percent}%`;
+  if (fill.style.width !== hpWidth) fill.style.width = hpWidth;
 
   if (percent <= 19) {
     fill.style.background = "#ff2a2a";
@@ -239,12 +241,14 @@ export function updateChampionUI(champion, context) {
   const totalUnits=champion.runtime?.cardBattle?Math.max(4,currentUnits):100;
 
   if (momentumValueEl) {
-    momentumValueEl.textContent=champion.runtime?.cardBattle?"⚡ "+currentUnits:String(currentUnits);
+    const value=champion.runtime?.cardBattle?"⚡ "+currentUnits:String(currentUnits);
+    if(momentumValueEl.textContent!==value) momentumValueEl.textContent=value;
   }
 
   if (momentumFillEl) {
     const percent = (currentUnits / totalUnits) * 100;
-    momentumFillEl.style.width = `${percent}%`;
+    const energyWidth = `${percent}%`;
+    if (momentumFillEl.style.width !== energyWidth) momentumFillEl.style.width = energyWidth;
   }
 
   if(champion.runtime?.cardBattle){champion.el.classList.add("card-arena-combatant");const warn=champion.el.querySelector(".momentum-slowdown-warning");if(warn)warn.hidden=true;}else syncMomentumSlowdownWarning(champion.el,currentUnits);

@@ -58,12 +58,6 @@
 /* Oval glass-framed portrait. The ring is the padding: a translucent glass gradient, with a bright
    arc that travels around it while idle. The art sits inside, clipped to the inner ellipse.
    NOT overflow:hidden — status indicators and floats may overhang. */
-@property --sweep {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
 .portrait {
   --portrait-shadow: 0 0.5em 0.9em rgba(0, 0, 0, 0.65), 0 0 1.1em -0.2em var(--edge),
     inset 0 0 0.45em rgba(255, 255, 255, 0.35);
@@ -93,38 +87,43 @@
   pointer-events: auto;
 }
 
-/* Idle shimmer: a bright arc circling the glass ring */
-.portrait::before {
-  content: "";
+/* Idle shimmer: stationary oval mask over a pre-painted gradient.
+   Animate only the compositor transform, not the gradient itself. */
+.portrait-sweep-ring {
   position: absolute;
   inset: 0;
   z-index: 2;
   padding: 0.3em;
   border-radius: 50%;
-  background: conic-gradient(from var(--sweep), transparent 0 62%, rgba(255, 244, 214, 0.95) 80%, transparent 92%);
+  overflow: hidden;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
-  animation: portrait-sweep 5.5s linear infinite;
 }
-
-.team-row .champion:nth-child(2) .portrait::before {
+.portrait-sweep-ring::before {
+  content: "";
+  position: absolute;
+  width: 200%;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(255, 244, 214, 0.95) 80%, transparent 92%);
+  animation: portrait-sweep 5.5s linear infinite;
+  will-change: transform;
+}
+.team-row .champion:nth-child(2) .portrait-sweep-ring::before {
   animation-delay: -1.4s;
 }
-
-.team-row .champion:nth-child(3) .portrait::before {
+.team-row .champion:nth-child(3) .portrait-sweep-ring::before {
   animation-delay: -2.8s;
 }
-
-.team-row .champion:nth-child(4) .portrait::before {
+.team-row .champion:nth-child(4) .portrait-sweep-ring::before {
   animation-delay: -4.1s;
 }
-
 @keyframes portrait-sweep {
-  to {
-    --sweep: 360deg;
-  }
+  to { transform: rotate(360deg); }
 }
 
 /* Specular crescent on the glass, over the art */
