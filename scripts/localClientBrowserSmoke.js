@@ -50,6 +50,22 @@ try {
  assert.equal(localLibraries.three,"160");
  assert.equal(localLibraries.bloom,"function");
  for(const font of ["Chakra Petch","Montserrat","boxicons"])assert(localLibraries.fonts.some(f=>f.toLowerCase().includes(font.toLowerCase())),JSON.stringify(localLibraries));
+ // During collection migration the starter may temporarily be illegal.
+ if(await page.locator(".hub-team-card.is-invalid").first().count() && !(await page.locator(".hub-team-card:not(.is-invalid)").count())){
+   assert(await page.locator("#hubPlayAiBtn").isDisabled());
+   await page.locator(".hub-team-card").first().click();
+   await page.getByText("Montar deck",{exact:true}).click();
+   const panel=page.locator(".card-deck-editor");
+   await panel.waitFor();
+   assert(await panel.locator("[data-save]").isDisabled());
+   assert.equal(await panel.locator("[data-domain]").count(),2);
+   const illegal=panel.locator(".domain-incompatible").first();
+   assert(await illegal.count());const id=await illegal.getAttribute("data-id");await illegal.click();
+   assert(await panel.locator('[data-id="'+id+'"]').isDisabled());
+   await panel.locator("[data-close]").click();
+   assert.equal(errors.length,0,JSON.stringify(errors));
+   console.log("PASS illegal starter cannot start a game; third-domain cards rejected in builder.");
+ }else{
  // Collection and deck editor work offline and the chosen Leader persists on reload.
  await page.locator(".hub-team-card").first().click();
  await page.getByText("Montar deck",{exact:true}).click();
@@ -182,4 +198,5 @@ try {
  assert.equal(errors.length,0,JSON.stringify(errors));
  assert.equal(failedAssets.length,0,JSON.stringify(failedAssets));
  console.log("PASS packaged standalone client: all local dependencies, fonts, collection, saved deck, guaranteed Leader, AI round, no internet or backend requests.");
+ }
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

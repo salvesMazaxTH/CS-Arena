@@ -1,3 +1,4 @@
+import {makeTestArenaCatalog} from "./testArenaCatalog.js";
 import assert from "node:assert/strict";
 import { makeCardArenaCatalog, cardArenaDecks, championKeys } from "../shared/data/cardArenaCatalog.js";
 import { GameMatch } from "../shared/engine/match/GameMatch.js";
@@ -6,7 +7,7 @@ import { DamageEvent } from "../shared/engine/combat/DamageEvent.js";
 import { emitCombatEvent } from "../shared/engine/combat/combatEvents.js";
 import { decayShields } from "../shared/core/championCombat.js";
 
-const catalog=makeCardArenaCatalog(),deck=cardArenaDecks(catalog)[0];
+const catalog=makeTestArenaCatalog(),deck=cardArenaDecks(catalog)[0];
 for(const key of championKeys){
  const data=catalog[key];
  assert(data.passive);
@@ -104,3 +105,25 @@ import {Action} from "../shared/engine/combat/Action.js";
  assert(claim.getPriority(match)<block.getPriority(match));
 }
 console.log("PASS CLAIM +1 resolves before priority-zero attacks and after Total Block");
+
+{
+ const {match,b}=fresh();
+ const give=(team,key)=>{
+  const s=b.seat(team);
+  if(!s.hand.includes(key)){s.deck.splice(s.deck.indexOf(key),1);s.hand.push(key);}
+ };
+ give(1,"formiga_orbital");give(1,"vael");
+ assert.equal(b.summonCost(1,"formiga_orbital"),0);
+ assert.equal(b.summonCost(1,"vael"),5);
+ assert.equal(b.summonCost(2,"vael"),5);
+ assert.throws(()=>b.summon(1,"nonexistent"));
+ assert(b.summonDiscountAvailable(1));
+ b.summon(1,"formiga_orbital");assert.equal(b.momentum[0],15);
+ assert(!b.summonDiscountAvailable(1));assert(b.summonDiscountAvailable(2));
+ assert.equal(b.summonCost(1,"vael"),15);b.summon(1,"vael");assert.equal(b.momentum[0],0);
+ assert(!("summonDiscountAvailable" in b.view(2).teams[0]));
+ match.nextTurn();
+ assert(b.summonDiscountAvailable(1));assert.equal(b.summonCost(1,"akane"),5);
+ assert.equal(b.summonCost(1,"formiga_orbital"),0);
+}
+console.log("PASS discount once per team per turn, free supporter, 5-cost champion, resets and hidden from opponent");

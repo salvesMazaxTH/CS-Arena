@@ -10,6 +10,7 @@ export class Player {
     this.disconnected = false;
     this.selectedChampionKeys = [];
     this.selectedLeaderId = null;
+    this.selectedDomains = null;
     this.emblems = [];
     // Emblem key -> id of the champion whose arrival triggered it (null when the
     // trigger was not an arrival). The opponent only sees revealed emblems.
@@ -42,6 +43,7 @@ export class Player {
   clearChampionSelection() {
     this.selectedChampionKeys = [];
     this.selectedLeaderId = null;
+    this.selectedDomains = null;
   }
 
   isTeamSelected() {

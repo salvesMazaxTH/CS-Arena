@@ -705,7 +705,7 @@ window.addEventListener("beforeunload", function (e) {
 // ============================================================
 
 function isTeamPlayable(team) {
-  if(cardArena)return !!team&&validateCardDeck(team.champions,cardCatalog,team.leaderId).ok;
+  if(cardArena)return !!team&&validateCardDeck(team.champions,cardCatalog,team.leaderId,team.domains).ok;
   return (
     !!team &&
     validateTeamComposition(team, { championDB, emblems: EMBLEMS, editMode }).ok
@@ -808,7 +808,7 @@ function updateHubActionState() {
     !isTeamPlayable(teamStore.getById(selectedAiTeamId));
 
   hubTeamGrid.querySelectorAll(".hub-team-card").forEach((card) => {
-    card.disabled = busy || card.classList.contains("is-invalid");
+    card.disabled = busy || (card.classList.contains("is-invalid") && (!cardArena || picksAiTeam));
   });
 }
 
@@ -827,7 +827,7 @@ hubTeamGrid.addEventListener("click", (event) => {
 function takeSelectedHubTeam() {
   const team = teamStore.getById(selectedHubTeamId);
   const check = team
-    ? (cardArena?validateCardDeck(team.champions,cardCatalog,team.leaderId):validateTeamComposition(team,{championDB,emblems:EMBLEMS,editMode}))
+    ? (cardArena?validateCardDeck(team.champions,cardCatalog,team.leaderId,team.domains):validateTeamComposition(team,{championDB,emblems:EMBLEMS,editMode}))
     : { ok: false, errors: ["Pick a team first."] };
   if (!check.ok) {
     hubStatus.textContent = check.errors[0];
@@ -854,6 +854,7 @@ hubFindMatchBtn.addEventListener("click", () => {
     teamId: team.id,
     champions: team.champions,
     leaderId: team.leaderId,
+    domains: team.domains,
     emblems: team.emblems,
   });
 });
@@ -890,8 +891,8 @@ hubAiStartBtn.addEventListener("click", () => {
   hubStatus.textContent = "Starting the match…";
   updateHubActionState();
   socket.emit("startBotMatch", {
-    playerTeam: { champions: team.champions, leaderId: team.leaderId, emblems: team.emblems },
-    botTeam: { champions: botTeam.champions, leaderId: botTeam.leaderId, emblems: botTeam.emblems },
+    playerTeam: { champions: team.champions, leaderId: team.leaderId, domains: team.domains, emblems: team.emblems },
+    botTeam: { champions: botTeam.champions, leaderId: botTeam.leaderId, domains: botTeam.domains, emblems: botTeam.emblems },
   });
 });
 

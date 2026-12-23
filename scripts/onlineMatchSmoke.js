@@ -1,3 +1,4 @@
+import {makeTestArenaCatalog} from "./testArenaCatalog.js";
 import assert from "node:assert/strict";
 import {io as client} from "socket.io-client";
 import {createOnlineServer} from "../src/onlineMatchServer.js";
@@ -7,11 +8,11 @@ async function until(fn,label,timeout=12000){
  for(let start=Date.now();Date.now()-start<timeout;){const v=fn();if(v)return v;await sleep(15);}
  throw Error("Timeout: "+label);
 }
-const server=createOnlineServer({allowLanGuests:true,authenticate:async()=>null});
+const server=createOnlineServer({allowLanGuests:true,authenticate:async()=>null,cardCatalog:makeTestArenaCatalog()});
 await new Promise(r=>server.http.listen(0,"127.0.0.1",r));
 const url="http://127.0.0.1:"+server.http.address().port;
 const sockets=[];
-const deck=cardArenaDecks(makeCardArenaCatalog())[0];
+const deck=cardArenaDecks(makeTestArenaCatalog())[0];
 function make(guestSession=null){
  const events=[];const socket=client(url,{autoConnect:false,reconnection:false,forceNew:true,auth:{guestSession}});
  socket.onAny((name,...args)=>events.push({name,args}));socket.connect();sockets.push(socket);

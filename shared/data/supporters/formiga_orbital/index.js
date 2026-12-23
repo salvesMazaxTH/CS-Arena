@@ -7,7 +7,7 @@ import skills from './skills.js';
 // Hikari (Assassina, custo 30) é a referência próxima adicional; VEL 90 fica abaixo dela.
 export default {
   unreleased:false,
-  domains:["neutra"],
+  domains:["tormenta"],
   cardType:"supporter",
   name: 'Formiga Orbital',
   faceText: 'Assassina insetoide que cruza o campo em alta velocidade e transforma cada Basic Strike em uma abertura para escapar.',

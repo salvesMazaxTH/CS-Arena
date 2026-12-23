@@ -1,5 +1,5 @@
 import { championDB } from "/shared/data/championDB.js";
-import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics } from "/shared/engine/match/CardBattleState.js";
+import { cardKind,validateCardDeck,energyCost,ensureCombatantBasics,cardPlayCost,CARD_DOMAINS,CARD_DOMAIN_LABELS,cardDomains,cardFitsDomains,fixedCardDomains,checkCardDomains } from "/shared/engine/match/CardBattleState.js";
 import { cardArenaDecks } from "/shared/data/cardArenaCatalog.js";
 import { escapeHtml } from "/shared/ui/formatters.js";
 import { Champion } from "/shared/core/Champion.js";
@@ -45,7 +45,7 @@ function descriptionText(entry,unit){
    return String(value??"").replace(/<[^>]*>/g,"").trim();
  }catch{return "Descrição indisponível nesta prévia."}
 }
-export function openCardInspection(key,{leader=false,opening=false,canPlay=false,onPlay=null,hand=[],field=[]}={}){
+export function openCardInspection(key,{leader=false,opening=false,canPlay=false,playPrice=null,onPlay=null,hand=[],field=[]}={}){
  const c=championDB[key];if(!c)return;
  document.querySelector(".card-inspect-dialog")?.close();
  const kind=cardKind(c),emblem=c.subtype==="emblem",unit=kind!=="tactic";
@@ -58,9 +58,9 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
  const extras=unit?[["Evasão","Evasion"],["Crítico","Critical"],["Roubo de Vida","LifeSteal"]].filter(([,k])=>Number(c[k])!==0&&c[k]!=null).map(([label,k])=>'<span>'+label+' '+escapeHtml(c[k])+'%</span>').join(""):"";
  const passive=unit?'<h3>Passiva</h3><article class="card-inspect-skill"><strong>'+escapeHtml(c.passive?.name||"Sem passiva")+'</strong><p>'+escapeHtml(descriptionText(c.passive,data)||"Nenhuma passiva.")+'</p></article>':"";
  const dialog=document.createElement("dialog");dialog.className="card-inspect-dialog";
- const price=opening?0:emblem?20:kind==="supporter"?10:unit?15:c.cost??0;
+ const price=playPrice??cardPlayCost(c,{opening});
  const conversion=key==="conversao_de_reserva",choicesHtml=conversion&&onPlay?'<div class="card-inspect-choices"><label>Descartar<select data-discard>'+hand.filter(k=>k!==key).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(championDB[k]?.name||k)+'</option>').join("")+'</select></label><label>Preparar Energia em<select data-target>'+field.map(u=>'<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name||u.id)+'</option>').join("")+'</select></label></div>':"";
- dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema ativo até ser substituído.":"Tática."))+'</p></article>'+choicesHtml)+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
+ dialog.innerHTML='<div class="card-inspect-head"><div><span class="ui-eyebrow">'+escapeHtml(leader?"Líder • mão inicial garantida":emblem?"Tática – Emblema":kindLabel(kind))+'</span><h2>'+escapeHtml(c.name)+'</h2><small class="card-inspect-domain">'+escapeHtml(domainsFor(c).map(d=>domainNames[d]||d).join(" · "))+'</small></div><button type="button" class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><div class="card-inspect-body"><div class="card-inspect-preview"><div class="arena-cardface">'+cardMarkup(key,{cost:!opening,leader})+'</div>'+(unit?'<div class="card-inspect-stats">'+statList+'</div><div class="card-inspect-extras">'+extras+'</div>':"")+'</div><div class="card-inspect-details">'+(unit?passive+'<h3>Habilidades</h3>'+skillRows:'<h3>Efeito</h3><article class="card-inspect-skill"><p>'+escapeHtml(descriptionText(c,null)||(emblem?"Emblema ativo até ser substituído.":"Tática."))+'</p></article>'+choicesHtml)+'</div></div><footer class="card-inspect-footer">'+(onPlay?'<button class="ui-btn ui-btn--primary" data-play '+(canPlay?"":"disabled")+'>'+(opening||unit&&price===0?"Invocar gratuitamente":emblem?"Ativar · "+price+" Momentum":unit?"Invocar · "+price+" Momentum":"Jogar · "+price+" Momentum")+'</button>':"")+'</footer>';
  document.body.append(dialog);dialog.querySelector("[data-close]").onclick=()=>dialog.close();
  dialog.querySelector("[data-play]")?.addEventListener("click",()=>{if(!canPlay)return;const choices=conversion?{discardId:dialog.querySelector("[data-discard]")?.value,targetId:dialog.querySelector("[data-target]")?.value}:null;if(conversion&&(!choices.discardId||!choices.targetId))return;dialog.close();onPlay?.(choices);});
  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
@@ -68,30 +68,58 @@ export function openCardInspection(key,{leader=false,opening=false,canPlay=false
 }
 export function deckSummary(team){
  const other=team.champions.filter(id=>cardKind(championDB[id])!=="champion").length;
- return '<div class="card-deck-title">'+escapeHtml(team.name)+'</div><div class="card-deck-meta">'+team.champions.length+'/15 cartas · '+other+' Apoiadores/Táticas</div><div class="card-deck-leader">'+(team.leaderId?"&#9819; L\u00edder: "+escapeHtml(championDB[team.leaderId]?.name||team.leaderId):"Escolha um L\u00edder")+'</div><div class="card-deck-strip">'+team.champions.map(id=>'<img class="'+(id===team.leaderId?"deck-mini-leader":"")+'" src="'+escapeHtml(cardArt(id))+'" alt="'+escapeHtml(championDB[id]?.name||id)+'" title="'+escapeHtml(championDB[id]?.name||id)+'">').join("")+'</div>';
+ const domains=checkCardDomains(team.champions,championDB,team.leaderId,team.domains);
+ const domainText=domains.domains.map(d=>CARD_DOMAIN_LABELS[d]).join(" + ")||"Sem domínio escolhido";
+ return '<div class="card-deck-title">'+escapeHtml(team.name)+'</div><div class="card-deck-meta">'+team.champions.length+'/15 cartas · '+other+' Apoiadores/Táticas</div><div class="card-deck-leader">'+(team.leaderId?"&#9819; Líder: "+escapeHtml(championDB[team.leaderId]?.name||team.leaderId):"Escolha um Líder")+'</div><div class="card-deck-meta">'+escapeHtml(domainText)+'</div>'+(!domains.ok?'<div class="card-deck-domain-error" role="status">Deck incompatível com a regra de domínios</div>':'')+'<div class="card-deck-strip">'+team.champions.map(id=>'<img class="'+(id===team.leaderId?"deck-mini-leader":"")+'" src="'+escapeHtml(cardArt(id))+'" alt="'+escapeHtml(championDB[id]?.name||id)+'" title="'+escapeHtml(championDB[id]?.name||id)+'">').join("")+'</div>';
 }
 export function openCardDeckEditor(store,onSave,selectedId=store.selectedId){
  const saved=store.getById(selectedId),selected=new Set(saved?.champions||[]);
  const editing=store.custom.some(d=>d.id===saved?.id);
  let leaderId=saved?.leaderId??null;
+ let domains=checkCardDomains([...selected],store.catalog,leaderId,saved?.domains).domains;
  const panel=document.createElement("dialog");panel.className="card-deck-editor";
- panel.innerHTML='<div class="card-editor-top"><div><span class="ui-eyebrow">COLEÇÃO · DECK</span><h2>Montar deck</h2></div><button class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><input class="card-editor-name" value="Novo deck" maxlength="40"><label class="card-editor-leader"><b>♛ Líder</b><select aria-label="Escolher Líder"></select><small>Este Campeão sempre estará na sua mão inicial.</small></label><div class="card-editor-catalog"></div><div class="card-editor-footer"><span class="card-editor-status"></span><button class="ui-btn ui-btn--primary" data-save>Salvar deck</button></div>';
+ panel.innerHTML='<div class="card-editor-top"><div><span class="ui-eyebrow">COLEÇÃO · DECK</span><h2>Montar deck</h2></div><button class="ui-btn ui-btn--ghost" data-close>Fechar</button></div><input class="card-editor-name" value="Novo deck" maxlength="40"><label class="card-editor-leader"><b>♛ Líder</b><select aria-label="Escolher Líder"></select><small>Este Campeão sempre estará na sua mão inicial.</small></label><div class="card-editor-domains"><label>1º domínio <select data-domain="0"></select></label><label>2º domínio <select data-domain="1"></select></label><small>Até dois domínios, incluindo os do Líder. Neutras são livres.</small></div><div class="card-editor-catalog"></div><div class="card-editor-footer"><span class="card-editor-status"></span><button class="ui-btn ui-btn--primary" data-save>Salvar deck</button></div>';
  document.body.append(panel);const grid=panel.querySelector(".card-editor-catalog"),status=panel.querySelector(".card-editor-status"),save=panel.querySelector("[data-save]");
  const leaderSelect=panel.querySelector(".card-editor-leader select");
+ const selectors=[...panel.querySelectorAll("[data-domain]")];
  if(editing)panel.querySelector(".card-editor-name").value=saved.name;
  const refresh=()=>{
    if(!selected.has(leaderId))leaderId=null;
+   const fixed=fixedCardDomains(store.catalog,leaderId);
+   domains=[...fixed,...domains.filter(d=>!fixed.includes(d))].slice(0,2);
    leaderSelect.innerHTML='<option value="">Escolha um Campeão do deck</option>'+[...selected].filter(id=>cardKind(store.catalog[id])==="champion").map(id=>'<option value="'+escapeHtml(id)+'">'+escapeHtml(store.catalog[id].name)+'</option>').join("");
    leaderSelect.value=leaderId??"";
-   grid.innerHTML=Object.keys(store.catalog).map(id=>'<button type="button" data-id="'+id+'" class="arena-cardface '+(selected.has(id)?"selected":"")+(id===leaderId?" is-leader":"")+'">'+cardMarkup(id,{leader:id===leaderId})+'</button>').join("");
-   const other=[...selected].filter(id=>cardKind(store.catalog[id])!=="champion").length,valid=validateCardDeck([...selected],store.catalog,leaderId);
-   status.textContent=(!leaderId?'Escolha o L\u00edder. ': '')+selected.size+'/15 · '+other+'/5 Apoiadores/Táticas';
+   selectors.forEach((select,i)=>{
+     select.innerHTML='<option value="">Escolher domínio</option>'+CARD_DOMAINS.filter(d=>d===domains[i]||!domains.includes(d)).map(d=>'<option value="'+d+'">'+CARD_DOMAIN_LABELS[d]+'</option>').join("");
+     select.value=domains[i]??"";select.disabled=i<fixed.length||i>domains.length;
+   });
+   const allowed=id=>cardFitsDomains(store.catalog[id],domains)||domains.length<2;
+   grid.innerHTML=Object.keys(store.catalog).map(id=>{
+     const chosen=selected.has(id),disabled=!chosen&&(!allowed(id)||selected.size>=15),incompatible=chosen&&!cardFitsDomains(store.catalog[id],domains);
+     return '<button type="button" data-id="'+escapeHtml(id)+'" class="arena-cardface '+(chosen?"selected":"")+(id===leaderId?" is-leader":"")+(incompatible?" domain-incompatible":"")+'" '+(disabled?'disabled title="Carta indisponível para estes domínios ou deck cheio"':'')+'>'+cardMarkup(id,{leader:id===leaderId})+'</button>';
+   }).join("");
+   const other=[...selected].filter(id=>cardKind(store.catalog[id])!=="champion").length,valid=validateCardDeck([...selected],store.catalog,leaderId,domains),dc=checkCardDomains([...selected],store.catalog,leaderId,domains,{allowPartial:true});
+   status.textContent=(!leaderId?'Escolha o Líder. ': '')+selected.size+'/15 · '+other+'/5 Apoiadores/Táticas'+(!dc.ok?' · '+dc.error:(!domains.length?' · Escolha um domínio.':''));
    save.disabled=!valid.ok;
  };
- leaderSelect.addEventListener("change",()=>{leaderId=leaderSelect.value||null;refresh();});
- grid.addEventListener("click",e=>{const id=e.target.closest("[data-id]")?.dataset.id;if(!id)return;if(selected.has(id))selected.delete(id);else if(selected.size<15)selected.add(id);refresh();});
+ leaderSelect.addEventListener("change",()=>{leaderId=leaderSelect.value||null;domains=checkCardDomains([...selected],store.catalog,leaderId).domains;refresh();});
+ selectors.forEach((select,i)=>select.addEventListener("change",()=>{
+   if(select.value)domains[i]=select.value;else domains.splice(i,1);
+   refresh();
+ }));
+ grid.addEventListener("click",e=>{
+   const id=e.target.closest("[data-id]")?.dataset.id;if(!id)return;
+   if(selected.has(id)){selected.delete(id);refresh();return;}
+   if(selected.size>=15)return;
+   if(!cardFitsDomains(store.catalog[id],domains)){
+     if(domains.length>=2)return;
+     const candidate=cardDomains(store.catalog[id]).find(d=>CARD_DOMAINS.includes(d)&&!domains.includes(d));if(!candidate)return;
+     domains.push(candidate);
+   }
+   selected.add(id);refresh();
+ });
  panel.querySelector("[data-close]").onclick=()=>panel.close();
- save.onclick=()=>{const name=panel.querySelector(".card-editor-name").value.trim()||"Novo deck";if(!validateCardDeck([...selected],store.catalog,leaderId).ok)return;const d={id:editing?saved.id:"custom-"+Date.now(),name,leaderId,champions:[...selected],emblems:[]};if(editing)store.custom=store.custom.map(old=>old.id===d.id?d:old);else store.custom.push(d);store.setSelectedId(d.id);panel.close();onSave(d);};
+ save.onclick=()=>{const name=panel.querySelector(".card-editor-name").value.trim()||"Novo deck";if(!validateCardDeck([...selected],store.catalog,leaderId,domains).ok)return;const d={id:editing?saved.id:"custom-"+Date.now(),name,leaderId,domains:[...domains],champions:[...selected],emblems:[]};if(editing)store.custom=store.custom.map(old=>old.id===d.id?d:old);else store.custom.push(d);store.setSelectedId(d.id);panel.close();onSave(d);};
  panel.addEventListener("close",()=>panel.remove(),{once:true});refresh();panel.showModal();
 }
 // Keep visible card DOM nodes and decoded images alive across snapshots. A
@@ -148,14 +176,16 @@ export function renderCardRail(view,playerTeam,{opening=false,locked=false,summo
    const setStyle=(el,key,val)=>{if(el.style.getPropertyValue(key)!==val)el.style.setProperty(key,val);};
    setStyle(chips,"--hand-overlap",overlap+"px");
    cards.forEach((btn,i)=>{
-     const id=btn.dataset.id,card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=emblem?20:kind==="supporter"?10:kind==="champion"?15:card.cost??0;
+     const id=btn.dataset.id,card=championDB[id],kind=cardKind(card),emblem=card?.subtype==="emblem",conversion=id==="conversao_de_reserva",price=cardPlayCost(card,{opening,discountAvailable:data.summonDiscountAvailable});
+     const shownCost=btn.querySelector(".cardface-cost");if(shownCost)setText(shownCost,String(price));
+     btn.title=kind==="tactic"?"Jogar · "+price+" Momentum":opening||price===0?"Invocar gratuitamente":"Invocar · "+price+" Momentum"+(data.summonDiscountAvailable?" (primeira invocação −10)":"");
      const can=opening?kind!=="tactic":(!locked&&view.turn>0&&(emblem||conversion&&cardsInHand.length>1&&data.field.length>0||kind!=="tactic"&&data.field.length<4)&&value>=price);
      const state=String(can);if(btn.dataset.playable!==state)btn.dataset.playable=state;
      const offset=count<=1?0:(i-(count-1)/2)/((count-1)/2);
      setStyle(btn,"--fan-angle",(offset*5).toFixed(2)+"deg");
      setStyle(btn,"--fan-y",(Math.abs(offset)*7).toFixed(1)+"px");
      setStyle(btn,"--fan-z",String(i+1));
-     btn.onclick=()=>openCardInspection(id,{leader:id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",hand:cardsInHand,field:data.field,onPlay:choices=>summon(id,choices)});
+     btn.onclick=()=>openCardInspection(id,{leader:id===data.leaderId,opening,canPlay:btn.dataset.playable==="true",playPrice:price,hand:cardsInHand,field:data.field,onPlay:choices=>summon(id,choices)});
    });
   }
  }

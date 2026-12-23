@@ -13,7 +13,7 @@ const safeName = (value) => String(value ?? "").replace(/[<>&"'\x00-\x1f]/g,"").
 const noop = { emit(){} };
 
 export function createOnlineServer({allowLanGuests=false,allowedOrigins=[],authenticate=getPlayerFromToken,
-  maxRooms=100, maxQueue=200}={}) {
+  maxRooms=100, maxQueue=200, cardCatalog=null}={}) {
   const origins=new Set(allowedOrigins);
   const permittedOrigin=(origin)=>!origin||origins.has(origin)||(allowLanGuests &&
     (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)||origin==="csa://game"));
@@ -23,7 +23,7 @@ export function createOnlineServer({allowLanGuests=false,allowedOrigins=[],authe
   });
   const io=new Server(http,{serveClient:false,maxHttpBufferSize:16384,allowRequest:(req,done)=>done(null,permittedOrigin(req.headers.origin)),
     cors:{origin:(origin,done)=>done(null,permittedOrigin(origin)),methods:["GET","POST"]}});
-  const catalog=makeCardArenaCatalog(), queue=new Map(), rooms=new Map(), users=new Map(), guests=new Map();
+  const catalog=cardCatalog??makeCardArenaCatalog(), queue=new Map(), rooms=new Map(), users=new Map(), guests=new Map();
   let guestCounter=0,closing=false;
   io.use(async(socket,next)=>{
     try{
@@ -115,10 +115,10 @@ export function createOnlineServer({allowLanGuests=false,allowedOrigins=[],authe
       const champions=raw?.champions,leaderId=raw?.leaderId;
       if(!Array.isArray(champions)||champions.length!==15||!champions.every(x=>typeof x==="string"&&x.length<=80)||typeof leaderId!=="string")
         return socket.emit("readyWithTeamRejected","Deck inválido.");
-      const check=validateCardDeck(champions,catalog,leaderId);
+      const check=validateCardDeck(champions,catalog,leaderId,raw?.domains);
       if(!check.ok)return socket.emit("readyWithTeamRejected",check.errors[0]);
       if(queue.size>=maxQueue&&!queue.has(socket.id))return socket.emit("readyWithTeamRejected","Fila cheia; tente novamente.");
-      queue.set(socket.id,{socket,team:{champions:[...champions],leaderId,teamId:typeof raw.teamId==="string"?raw.teamId.slice(0,64):null}});
+      queue.set(socket.id,{socket,team:{champions:[...champions],leaderId,domains:check.domains,teamId:typeof raw.teamId==="string"?raw.teamId.slice(0,64):null}});
       socket.emit("waitingForOpponent","Procurando adversário...");pair();
     });
     socket.on("cancelReadyWithTeam",()=>{queue.delete(socket.id);});

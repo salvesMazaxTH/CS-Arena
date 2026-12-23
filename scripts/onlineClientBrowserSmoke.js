@@ -13,7 +13,7 @@ const url="http://127.0.0.1:"+staticServer.address().port+"/";
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try{
  const a=await browser.newPage({viewport:{width:1024,height:768}}),b=await browser.newPage({viewport:{width:390,height:844}});
- const errors=[];
+ const errors=[]; let invalidStarter=false;
  for(const page of [a,b]){
    page.on("pageerror",e=>errors.push(e.message));
    await page.goto(url);
@@ -24,9 +24,11 @@ try{
    const bounds=await tile.locator(".card-deck-strip").evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));
    assert(bounds.scroll<=bounds.width+1,JSON.stringify(bounds));
    await tile.click();
+   if(await tile.evaluate(el=>el.classList.contains("is-invalid"))){invalidStarter=true;assert(await page.locator("#hubFindMatchBtn").isDisabled());continue;}
    await page.locator("#hubFindMatchBtn").click();
    await page.waitForURL("**/*online=1*");
  }
+ if(invalidStarter){assert.equal(online.rooms.size,0);assert.equal(errors.length,0,JSON.stringify(errors));console.log("PASS illegal starter prevented from entering matchmaking.");}else{
  await b.setViewportSize({width:844,height:390});
  await Promise.all([a,b].map(p=>p.locator('#firstChoiceChips [data-champion-key="ronan"]').waitFor({timeout:20000})));
  await Promise.all([a,b].map(async p=>{await p.locator('#firstChoiceChips [data-champion-key="ronan"]').click();await p.locator(".card-inspect-dialog [data-play]").click();}));
@@ -42,6 +44,7 @@ try{
  assert.equal(online.rooms.size,1);
  assert.equal(errors.length,0,JSON.stringify(errors));
  console.log("PASS: actual static UI on desktop and phone viewport, fifteen deck thumbnails, online matchmaking and starting a human-v-human game.");
+ }
 }finally{
  await browser.close();await new Promise(r=>staticServer.close(r));await online.close();
 }

@@ -1,3 +1,4 @@
+import {makeTestArenaCatalog} from "./testArenaCatalog.js";
 import assert from "node:assert/strict";
 import { GameMatch } from "../shared/engine/match/GameMatch.js";
 import { STAR_CHECKPOINT_TURNS, STAR_CHECKPOINT_EVERY_TURN_START, STAR_SCORE_THRESHOLD, GENERIC_SCORE_HALVING_THRESHOLD, STARS_TO_WIN, isStarCheckpointTurn, nextStarCheckpointTurn, applyGenericScoreHalving } from "../shared/engine/match/matchRules.js";
@@ -30,7 +31,7 @@ console.log("PASS checkpoint rules, ties, milestone, score halving and Voltexz p
 // Exercise the actual ultimate resolver: Energy is a threshold, then the
 // ultimate burns exactly two Energy itself, without the old passive hook.
 for (const starting of [4,5]) {
-  const catalog=makeCardArenaCatalog(),deck=cardArenaDecks(catalog)[0];
+  const catalog=makeTestArenaCatalog(),deck=cardArenaDecks(catalog)[0];
   const match=new GameMatch({cardBattle:{catalog}}),battle=match.cardBattle;
   battle.setDeck(1,deck.champions,"voltexz");battle.setDeck(2,deck.champions,"ronan");
   const user=battle.summon(1,"voltexz",{opening:true}),enemy=battle.summon(2,"ronan",{opening:true});

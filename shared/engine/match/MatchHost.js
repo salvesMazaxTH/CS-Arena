@@ -92,7 +92,7 @@ function getLineupSummonAvailability(team) {
   if(match.cardBattle){
     const b=match.cardBattle,s=b.seats[team-1];
     const allowed=s&&b.turn>0&&match.combat.phase==="planning"&&!match.combat.gameEnded&&b.living(team).length<4;
-    const champions=allowed?s.hand.filter(id=>["champion","supporter"].includes(cardKind(b.catalog[id]))&&b.momentum[team-1]>=(cardKind(b.catalog[id])==="supporter"?10:15)):[];
+    const champions=allowed?s.hand.filter(id=>["champion","supporter"].includes(cardKind(b.catalog[id]))&&b.momentum[team-1]>=b.summonCost(team,id)):[];
     return {canSummon:champions.length>0,champions};
   }
   if (
@@ -1558,15 +1558,16 @@ function startBotMatch(humanSlot, rawHumanTeam, rawBotTeam) {
   const botTeam = toTeamPayload(rawBotTeam);
   const rules = { championDB, emblems: EMBLEMS, editMode };
 
-  const humanCheck = match.cardBattle?validateCardDeck(humanTeam.champions,match.cardBattle.catalog,humanTeam.leaderId):validateTeamComposition(humanTeam,rules);
+  const humanCheck = match.cardBattle?validateCardDeck(humanTeam.champions,match.cardBattle.catalog,humanTeam.leaderId,humanTeam.domains):validateTeamComposition(humanTeam,rules);
   if (!humanCheck.ok) return { ok: false, error: humanCheck.errors[0] };
-  const botCheck = match.cardBattle?validateCardDeck(botTeam.champions,match.cardBattle.catalog,botTeam.leaderId):validateTeamComposition(botTeam,rules);
+  const botCheck = match.cardBattle?validateCardDeck(botTeam.champions,match.cardBattle.catalog,botTeam.leaderId,botTeam.domains):validateTeamComposition(botTeam,rules);
   if (!botCheck.ok) {
     return { ok: false, error: `AI team: ${botCheck.errors[0]}` };
   }
 
   human.setSelectedChampionKeys([...humanTeam.champions]);
   human.selectedLeaderId=match.cardBattle?humanTeam.leaderId:null;
+  human.selectedDomains=match.cardBattle?humanCheck.domains:null;
   human.setEmblems(match.cardBattle?[]:resolveEmblems(humanTeam.emblems));
   human.teamId = null;
 
@@ -1581,6 +1582,7 @@ function startBotMatch(humanSlot, rawHumanTeam, rawBotTeam) {
   bot.clearChampionSelection();
   bot.setSelectedChampionKeys([...botTeam.champions]);
   bot.selectedLeaderId=match.cardBattle?botTeam.leaderId:null;
+  bot.selectedDomains=match.cardBattle?botCheck.domains:null;
   bot.setEmblems(match.cardBattle?[]:resolveEmblems(botTeam.emblems));
   bot.teamId = null;
 
@@ -1682,7 +1684,7 @@ function startGameIfReady() {
 
   match.combat.start();
   if(match.cardBattle){
-    for(const player of match.players)match.cardBattle.setDeck(player.team,player.selectedChampionKeys,player.selectedLeaderId);
+    for(const player of match.players)match.cardBattle.setDeck(player.team,player.selectedChampionKeys,player.selectedLeaderId,player.selectedDomains);
     broadcastGameState();startFirstChampionChoicePhase();return;
   }
 
@@ -2190,7 +2192,7 @@ io.on("connection", (socket) => {
   //  readyWithTeam (hub → matchmaking)
   // =============================
 
-  socket.on("readyWithTeam", ({ champions, emblems, teamId, leaderId } = {}) => {
+  socket.on("readyWithTeam", ({ champions, emblems, teamId, leaderId, domains } = {}) => {
     const playerSlot = match.getSlotBySocket(socket.id);
     const player = match.players[playerSlot];
 
@@ -2210,9 +2212,10 @@ io.on("connection", (socket) => {
     const team = {
       champions: Array.isArray(champions) ? champions : [],
       leaderId: typeof leaderId === "string" ? leaderId : null,
+      domains,
       emblems: Array.isArray(emblems) ? emblems : [],
     };
-    const check=match.cardBattle?validateCardDeck(team.champions,match.cardBattle.catalog,team.leaderId):validateTeamComposition(team,{championDB,emblems:EMBLEMS,editMode});
+    const check=match.cardBattle?validateCardDeck(team.champions,match.cardBattle.catalog,team.leaderId,team.domains):validateTeamComposition(team,{championDB,emblems:EMBLEMS,editMode});
 
     if (!check.ok) {
       return socket.emit("readyWithTeamRejected", check.errors[0]);
@@ -2220,6 +2223,7 @@ io.on("connection", (socket) => {
 
     player.setSelectedChampionKeys([...team.champions]);
     player.selectedLeaderId=match.cardBattle?team.leaderId:null;
+    player.selectedDomains=match.cardBattle?check.domains:null;
     player.setEmblems(match.cardBattle?[]:resolveEmblems(team.emblems));
     // Saved-team id, kept only to credit the match to that team's stats.
     player.teamId =

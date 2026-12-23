@@ -5,7 +5,7 @@ import { createMatchHost } from "./MatchHost.js";
  * event protocol as remote PvP; no HTTP, Socket.IO, authentication, or Node
  * implementation is present here. Serialize as JSON to match wire semantics.
  */
-export function createLocalMatchEndpoint({send, cardArena=true, displayName="Jogador"}={}){
+export function createLocalMatchEndpoint({send, cardArena=true, cardCatalog=null, displayName="Jogador"}={}){
   if(typeof send!=="function") throw new TypeError("Local endpoint needs a send callback");
   const listeners=new Map();
   const sockets=new Map();
@@ -25,7 +25,7 @@ export function createLocalMatchEndpoint({send, cardArena=true, displayName="Jog
     emit:deliver,
     to(id){return {emit:(event,...args)=>{if(id===socket.id)deliver(event,...args);}};}
   };
-  const host=createMatchHost({io,cardArena,localPlay:true});
+  const host=createMatchHost({io,cardArena,cardCatalog,localPlay:true});
   function disconnect(){
     if(!connected)return;
     connected=false;sockets.delete(socket.id);

@@ -13,6 +13,7 @@ export const CARD_BATTLE = Object.freeze({
   EMBLEM_COST: 20,
   CHAMPION_SUMMON_COST: 15,
   SUPPORTER_SUMMON_COST: 10,
+  FIRST_SUMMON_DISCOUNT: 10,
   MAX_GAIN: 25,
 });
 
@@ -31,11 +32,60 @@ export function cardKind(card) {
   if (card.entityType === "minion" || card.entityType === "supporter") return "supporter";
   return (card.entityType ?? "champion") === "champion" ? "champion" : null;
 }
+export function cardPlayCost(card,{opening=false,discountAvailable=false}={}) {
+  const kind=cardKind(card);
+  if(kind==="champion"||kind==="supporter"){
+    if(opening)return 0;
+    const base=kind==="champion"?CARD_BATTLE.CHAMPION_SUMMON_COST:CARD_BATTLE.SUPPORTER_SUMMON_COST;
+    return Math.max(0,base-(discountAvailable?CARD_BATTLE.FIRST_SUMMON_DISCOUNT:0));
+  }
+  return card?.subtype==="emblem"?CARD_BATTLE.EMBLEM_COST:Number(card?.cost??0);
+}
 export function cardAvailable(card) {
   return TYPES.has(cardKind(card)) && card?.selectable !== false &&
     card?.unreleased !== true && card?.disabled !== true && card?.token !== true;
 }
-export function validateCardDeck(ids, catalog, leaderId) {
+export const CARD_DOMAINS = Object.freeze(["furia","fluxo","natureza","montanha","tormenta","trevas","devocao"]);
+export const CARD_DOMAIN_LABELS = Object.freeze({furia:"Fúria",fluxo:"Fluxo",natureza:"Natureza",montanha:"Montanha",tormenta:"Tormenta",trevas:"Trevas",devocao:"Devoção",neutra:"Neutra"});
+export function cardDomains(card) {
+  return Array.isArray(card?.domains)&&card.domains.length
+    ? [...new Set(card.domains.map(d=>String(d).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()))]
+    : ["neutra"];
+}
+export function fixedCardDomains(catalog,leaderId) {
+  return cardDomains(catalog[leaderId]).filter(d=>CARD_DOMAINS.includes(d));
+}
+export function cardFitsDomains(card,domains) {
+  const own=cardDomains(card);
+  return own.includes("neutra")||own.some(d=>domains.includes(d));
+}
+/** Same two declared-domain model as UCLA Standard: the Leader's own domains
+ * are fixed, neutral cards are free, and a multidomain card needs one match.
+ * Old saves without an explicit pair infer the best deterministic legal pair. */
+export function checkCardDomains(ids,catalog,leaderId,selection=null,{allowPartial=false}={}) {
+  const fixed=fixedCardDomains(catalog,leaderId),cards=(ids??[]).filter(id=>catalog[id]);
+  let domains=fixed.slice(),error="";
+  if(fixed.length>2) error="O Líder tem mais de dois domínios.";
+  if(selection!==null&&selection!==undefined){
+    if(!Array.isArray(selection)||selection.length>2||new Set(selection).size!==selection.length||selection.some(d=>!CARD_DOMAINS.includes(d))||!fixed.every(d=>selection.includes(d))){
+      error="Escolha até 2 domínios distintos, incluindo os do Líder.";
+    }else domains=[...selection];
+  }else{
+    const candidates=[fixed];
+    for(const d of CARD_DOMAINS) if(!fixed.includes(d)&&fixed.length<2)candidates.push([...fixed,d]);
+    if(!fixed.length) for(let i=0;i<CARD_DOMAINS.length;i++)for(let j=i+1;j<CARD_DOMAINS.length;j++)candidates.push([CARD_DOMAINS[i],CARD_DOMAINS[j]]);
+    let best=-1;
+    for(const pair of candidates){
+      const score=cards.filter(id=>cardFitsDomains(catalog[id],pair)).length;
+      if(score>best||(score===best&&pair.length<domains.length)){best=score;domains=pair;}
+    }
+  }
+  const incompatible=cards.filter(id=>!cardFitsDomains(catalog[id],domains));
+  if(!error&&!allowPartial&&!domains.length)error="Escolha pelo menos 1 domínio não neutro.";
+  if(!error&&incompatible.length) error=catalog[incompatible[0]].name+" não compartilha domínio com o deck"+(incompatible.length>1?" (+"+(incompatible.length-1)+" outras cartas)":"")+".";
+  return {ok:!error,error,domains,incompatible};
+}
+export function validateCardDeck(ids, catalog, leaderId, domains=null) {
   const errors = [];
   if (!Array.isArray(ids) || ids.length !== CARD_BATTLE.DECK_SIZE) return {ok:false,errors:["O deck precisa ter exatamente 15 cartas."]};
   if (new Set(ids).size !== ids.length) errors.push("Cada carta deve ser única.");
@@ -50,7 +100,9 @@ export function validateCardDeck(ids, catalog, leaderId) {
   if (typeof leaderId !== "string" || !ids.includes(leaderId) || !cardAvailable(catalog[leaderId]) || cardKind(catalog[leaderId]) !== "champion") errors.push("Escolha um Campeão do deck como Líder.");
   if (champions < 1) errors.push("O deck precisa de pelo menos um Campeão.");
   if (other < CARD_BATTLE.MIN_SUPPORT_OR_TACTICS) errors.push("Inclua pelo menos 5 Apoiadores e/ou Táticas.");
-  return {ok:errors.length===0,errors};
+  const domainCheck=checkCardDomains(ids,catalog,leaderId,domains);
+  if(!domainCheck.ok)errors.push(domainCheck.error);
+  return {ok:errors.length===0,errors,domains:domainCheck.domains};
 }
 function shuffle(ids, rng) {
   const arr = [...ids];
@@ -62,8 +114,8 @@ function shuffle(ids, rng) {
 }
 /** The chosen Leader is guaranteed; the other two are uniformly drawn from the remaining 14 cards.
  * Shuffle the initial hand so the Leader does not occupy a fixed slot. */
-export function openingDeck(ids, catalog, leaderId, rng = Math.random) {
-  if (!validateCardDeck(ids,catalog,leaderId).ok) throw new Error("Deck ou Líder inválido.");
+export function openingDeck(ids, catalog, leaderId, rng = Math.random, domains=null) {
+  if (!validateCardDeck(ids,catalog,leaderId,domains).ok) throw new Error("Deck ou Líder inválido.");
   const deck=shuffle(ids.filter(id=>id!==leaderId),rng);
   const hand=shuffle([leaderId,...deck.splice(0,CARD_BATTLE.OPENING_HAND-1)],rng);
   return {hand,deck};
@@ -98,13 +150,13 @@ export class CardBattleState {
     this.turn=0;
     this.fatigueResult=null;
   }
-  setDeck(team, ids, leaderId) {
+  setDeck(team, ids, leaderId, domains=null) {
     const slot=validTeam(team);
     if (this.turn!==0 || this.seats[slot]?.openingPlayed) throw new Error("Partida já iniciada.");
-    const validation=validateCardDeck(ids,this.catalog,leaderId);
+    const validation=validateCardDeck(ids,this.catalog,leaderId,domains);
     if (!validation.ok) throw new Error(validation.errors.join(" "));
-    const shuffled=openingDeck(ids,this.catalog,leaderId,this.rng);
-    this.seats[slot]={...shuffled,leaderId,openingPlayed:false,discard:[],activeEmblem:null};
+    const shuffled=openingDeck(ids,this.catalog,leaderId,this.rng,validation.domains);
+    this.seats[slot]={...shuffled,leaderId,domains:validation.domains,openingPlayed:false,summonDiscountTurn:0,discard:[],activeEmblem:null};
     return this.view(team);
   }
   get ready() { return this.seats.every(Boolean); }
@@ -167,6 +219,12 @@ export class CardBattleState {
   living(team) {
     return [...this.combat.activeChampions.values()].filter(unit=>unit.team===team&&unit.alive);
   }
+  summonDiscountAvailable(team) {
+    return this.turn>0&&this.seat(team).summonDiscountTurn!==this.turn;
+  }
+  summonCost(team,id,{opening=false}={}) {
+    return cardPlayCost(this.catalog[id],{opening,discountAvailable:this.summonDiscountAvailable(team)});
+  }
   summon(team,id,{opening=false,combatSlot=null}={}) {
     this.#requirePlanning();
     const s=this.seat(team), index=s.hand.indexOf(id), card=this.catalog[id], kind=cardKind(card);
@@ -174,7 +232,7 @@ export class CardBattleState {
     if (opening !== !s.openingPlayed || (opening && this.turn!==0) || (!opening && this.turn===0))
       throw new Error("Invocação fora da fase de entrada inicial.");
     if (this.living(team).length>=CARD_BATTLE.FIELD_CAP) throw new Error("Campo cheio (4 combatentes).");
-    const cost=opening?0:kind==="champion"?CARD_BATTLE.CHAMPION_SUMMON_COST:CARD_BATTLE.SUPPORTER_SUMMON_COST;
+    const cost=this.summonCost(team,id,{opening});
     if (!this.spendMomentum(team,cost)) throw new Error("Momentum insuficiente para invocar.");
     let unit;
     // Remove before spawn: on-entry effects must not see this card still in hand.
@@ -188,6 +246,7 @@ export class CardBattleState {
       s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw error;
     }
     if (!unit) {s.hand.splice(index,0,id);this.changeMomentum(team,cost);throw new Error("Não foi possível invocar.");}
+    if(!opening)s.summonDiscountTurn=this.turn;
     s.openingPlayed=true;
     return unit;
   }
@@ -265,7 +324,7 @@ export class CardBattleState {
         const s=this.seats[team-1];
         return {team,deckCount:s?.deck.length??0,handCount:s?.hand.length??0,
           openingPlayed:s?.openingPlayed??false,activeEmblem:s?.activeEmblem??null,
-          ...(viewerTeam===team?{hand:[...(s?.hand??[])],leaderId:s?.leaderId??null}:{}),
+          ...(viewerTeam===team?{hand:[...(s?.hand??[])],leaderId:s?.leaderId??null,summonDiscountAvailable:!!s&&this.turn>0&&s.summonDiscountTurn!==this.turn}:{}),
           field:this.living(team).map(unit=>({id:unit.id,cardId:unit.championKey,name:unit.name,energy:currentEnergy(unit),energyPreparedThisTurn:unit.runtime?.energyPreparedTurn===this.turn}))};
       }),
       fatigue:this.fatigueResult,

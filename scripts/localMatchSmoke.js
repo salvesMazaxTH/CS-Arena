@@ -1,3 +1,4 @@
+import {makeTestArenaCatalog} from "./testArenaCatalog.js";
 
 import assert from "node:assert/strict";
 import {createLocalMatchEndpoint} from "../shared/engine/match/LocalMatchEndpoint.js";
@@ -9,10 +10,10 @@ async function waitFor(test,label,ms=10000){
  for(;Date.now()<until;){const result=test();if(result)return result;await sleep(20);}
  throw new Error("Timeout: "+label);
 }
-const deck=cardArenaDecks(makeCardArenaCatalog())[0];
+const deck=cardArenaDecks(makeTestArenaCatalog())[0];
 const make=()=>{
  const events=[];
- const endpoint=createLocalMatchEndpoint({send:m=>events.push(m)});
+ const endpoint=createLocalMatchEndpoint({cardCatalog:makeTestArenaCatalog(),send:m=>events.push(m)});
  const command=(event,payload)=>endpoint.receive({type:"event",event,args:payload===undefined?[]:[payload]});
  const event=(name)=>events.findLast(e=>e.event===name)?.args[0];
  const count=name=>events.filter(e=>e.event===name).length;
