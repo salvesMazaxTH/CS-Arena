@@ -6,6 +6,8 @@
  */
 import { escapeHtml } from "../../../shared/ui/formatters.js";
 
+const MATCH_STATS_LIMIT = 20;
+
 export function createMatchStatsPanel() {
   const statsTabKeys = [
     "damage",
@@ -63,7 +65,7 @@ export function createMatchStatsPanel() {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
 
-    const entries = sortEntriesBy(metricKey);
+    const entries = sortEntriesBy(metricKey).slice(0, MATCH_STATS_LIMIT);
 
     if (!entries.length) {
       tbody.innerHTML =
