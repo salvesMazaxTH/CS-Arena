@@ -5,7 +5,7 @@ import { GameMatch } from "../../engine/match/GameMatch.js";
 import { CARD_BATTLE, cardKind, currentEnergy, validateCardDeck } from "../../engine/match/CardBattleState.js";
 import { makeCardArenaCatalog } from "../../data/cardArenaCatalog.js";
 import { Player } from "../../engine/match/Player.js";
-import { STAR_SCORE_THRESHOLD, STARS_TO_WIN } from "../../engine/match/matchRules.js";
+import { STAR_SCORE_THRESHOLD } from "../../engine/match/matchRules.js";
 
 import { championDB } from "../../data/championDB.js";
 import { getDuoForCore } from "../../data/duos.js";
@@ -853,61 +853,6 @@ function turnUpdatePayload() {
   return { turn: match.combat.currentTurn, checkpoint: starCheckpointInfo() };
 }
 
-/**
- * Opens a checkpoint turn with a dialog that names the stake: who would earn
- * the star if the turn ended now, and whether that star would end the match.
- */
-function emitStarCheckpointAlert(resolver) {
-  if (match.isGameEnded() || !starCheckpointInfo().active) return;
-
-  const nameOf = (slot) => match.players[slot]?.username ?? `Player ${slot + 1}`;
-  const { player1, player2, stars } = match.getScorePayload();
-  const starsBySlot = [stars.player1, stars.player2];
-  const lead = Math.abs(player1 - player2);
-  const earners = player1 === player2 ? [] : [player1 > player2 ? 0 : 1];
-
-  const standing =
-    earners.length === 0
-      ? {
-          en: `If the turn ended now, <b>neither</b> would earn a star (tied at <b>${player1}</b>).`,
-          pt: `Se o turno acabasse agora, <b>ninguém</b> ganharia estrela (empate em <b>${player1}</b>).`,
-        }
-      : {
-          en: `If the turn ended now, <b>${nameOf(earners[0])}</b> would earn the star (ahead by <b>${lead}</b>).`,
-          pt: `Se o turno acabasse agora, <b>${nameOf(earners[0])}</b> ganharia a estrela (à frente por <b>${lead}</b>).`,
-        };
-  const deciders = earners.filter((slot) => starsBySlot[slot] === STARS_TO_WIN - 1);
-  const decider = deciders.length
-    ? {
-        en: ` That star would bring ${deciders.map((slot) => `<b>${nameOf(slot)}</b>`).join(" and ")} to <b>${STARS_TO_WIN}</b> stars.`,
-        pt: ` Essa estrela levaria ${deciders.map((slot) => `<b>${nameOf(slot)}</b>`).join(" e ")} a <b>${STARS_TO_WIN}</b> estrelas.`,
-      }
-    : { en: "", pt: "" };
-
-  // Two short dialogs played in sequence: the rule, then the live preview.
-  const context = resolver.createBaseContext({ sourceId: null });
-  context.registerDialog({
-    message: {
-      en: `<b>Star checkpoint!</b> The sole points leader at the end of this turn earns a <b>star</b>. A tie awards none.`,
-      pt: `<b>Checkpoint de estrela!</b> Quem liderar sozinho nos pontos ao fim deste turno ganha uma <b>estrela</b>. Empate não dá estrela.`,
-    },
-    sourceId: null,
-    targetId: null,
-  });
-  context.registerDialog({
-    message: { en: `${standing.en}${decider.en}`, pt: `${standing.pt}${decider.pt}` },
-    sourceId: null,
-    targetId: null,
-  });
-
-  emitCombatEnvelopesFromContext({
-    user: null,
-    skill: { key: "star_checkpoint", name: "Star Checkpoint" },
-    context,
-    scorePayload: match.getScorePayload(),
-  });
-}
-
 function handleScheduledEffect(effect, context) {
   switch (effect.type) {
     case "spawnChampion": {
@@ -1212,10 +1157,6 @@ function handleStartTurn() {
   // Start-of-turn hooks (e.g. Jeff's Inevitabilidade da Morte) can kill the
   // last real champion outside the regular end-turn action flow.
   emitGameOverIfNeeded();
-
-  // Last in the start-of-turn queue, so the stake it names already counts
-  // every point the turn start awarded.
-  emitStarCheckpointAlert(resolver);
 
   // This is the only point at which a new planning window becomes available.
   // Set it before broadcasting so the client state and server validation agree.

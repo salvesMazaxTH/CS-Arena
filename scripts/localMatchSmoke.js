@@ -55,6 +55,24 @@ try {
  a.command("combatAnimationsFinished");
  await waitFor(()=>battle.turn===2,"second turn");
  assert(battle.momentum[0]>=20);
+ // Advance to the actual first checkpoint via the local endpoint.
+ for (const turn of [3,4]) {
+  const combats=a.count("combatPhaseComplete");
+  a.command("endTurn");
+  await waitFor(()=>a.count("combatPhaseComplete")>combats,`combat before turn ${turn}`);
+  a.command("combatAnimationsFinished");
+  await waitFor(()=>battle.turn===turn,`turn ${turn}`);
+ }
+ assert.deepEqual(a.event("turnUpdate"),{turn:4,checkpoint:{active:true,nextTurn:4}});
+ assert(!a.events.filter(e=>e.event==="combatAction").some(e=>/Star checkpoint!|If the turn ended now/.test(JSON.stringify(e))),"No blocking checkpoint explanation or prediction dialogues");
+ // The real turn-end award is still reported; only the opening dialogs disappeared.
+ match.combat.playerScores=[30,0];
+ const combats=a.count("combatPhaseComplete");
+ a.command("endTurn");
+ await waitFor(()=>a.count("combatPhaseComplete")>combats,"checkpoint star award");
+ assert.equal(match.combat.playerStars[0],1);
+ assert(a.events.filter(e=>e.event==="combatAction").some(e=>/leads on points at the end of turn/.test(JSON.stringify(e)) && e.args[0].scorePayload?.stars?.player1===1),"Keep turn-end star award");
+ console.log("PASS checkpoint turn HUD payload and star award retained, redundant opening dialogs absent.");
  const prior=a.count("gameOver");a.command("surrender");
  assert.equal(a.count("gameOver"),prior+1);assert.equal(a.event("gameOver").winnerTeam,2);
  console.log("PASS local endpoint: isolated seats, Leader, hidden cards, invalid actions, Energy, skill, AI, full turn and surrender");
