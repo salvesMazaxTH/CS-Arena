@@ -38,7 +38,6 @@ if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 Push-Location android
 try { & .\gradlew.bat --no-daemon assembleDebug; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE} }
 finally { Pop-Location }
-$src=Join-Path $root 'android\app\build\outputs\apk\debug\app-debug.apk'
-$out=Join-Path $root 'dist\Arcanexo-0.1.1.apk'
-Copy-Item -LiteralPath $src -Destination $out -Force
-Get-Item -LiteralPath $out | Select FullName,Length
+# Validate and publish the signed native APK and an atomic update manifest.
+node scripts/publishAndroidApk.js
+if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}

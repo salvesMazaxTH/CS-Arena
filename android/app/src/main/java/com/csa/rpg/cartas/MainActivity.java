@@ -11,6 +11,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
+        registerPlugin(ArcanexoUpdater.class);
         super.onCreate(state);
         enterFullscreen();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

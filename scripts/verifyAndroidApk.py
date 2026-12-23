@@ -1,7 +1,7 @@
 import hashlib, json, sys, zipfile
 from pathlib import Path
 
-apk = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("dist/Arcanexo-0.1.1.apk")
+apk = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("dist/Arcanexo-0.1.2.apk")
 with zipfile.ZipFile(apk) as z:
     root="assets/public/"
     manifest=json.loads(z.read(root+"client-manifest.json"))
